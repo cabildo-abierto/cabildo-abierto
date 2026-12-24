@@ -19,7 +19,7 @@ import {useToast} from "@/components/ui/toast";
 import type {SaveTopicEditInput, SaveTopicEditOutput, TopicBlock, TopicEditableBlock, TopicBlocksOutput} from "@cabildo-abierto/api";
 import {compareContentBlocks, isAttachmentBlock, orderBetween} from "@cabildo-abierto/utils";
 import {DotsSixVerticalIcon, PencilSimpleIcon} from "@phosphor-icons/react";
-import {changeKind, deactivateBlock, editableTopicBlocks, mergeConvergence, newAttachmentBlock, persistedBlocks, stageAttachment, stateFromSaved, topicEditChanges, type ChangeKind, type TopicEditState, type WorkingBlock} from '@/components/topic-editor-state';
+import {changeKind, deactivateBlock, editableTopicBlocks, emptyParagraph, mergeConvergence, newAttachmentBlock, persistedBlocks, stageAttachment, stateFromSaved, topicEditChanges, type ChangeKind, type TopicEditState, type WorkingBlock} from '@/components/topic-editor-state';
 import {TopicDocumentEditor} from "@/components/documents/topic-document-editor";
 import {TopicBlockContent} from "@/components/topic-block-content";
 import {TopicBlockTools, topicBlockVersionsKey} from "@/components/topic-block-tools";
@@ -33,6 +33,7 @@ import {cn} from "@/lib/utils";
 import {TopicConvergenceNotice} from "@/components/topic-convergence-notice";
 import {sameConvergence} from "@/components/topic-convergence";
 import {TopicDeletedBlockItem, TopicDeletedBlocks} from "@/components/topic-deleted-blocks";
+import {useTopicParagraphs} from "@/hooks/use-topic-paragraphs";
 import {useTopicBlockSection} from "@/hooks/use-topic-block-section";
 import {useTopicLocalConvergence} from "@/hooks/use-topic-local-convergence";
 import {useTopicFootnotes} from "@/hooks/use-topic-footnotes";
@@ -68,6 +69,7 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
     const [conflict, setConflict] = useState(false);
     const [shaking, setShaking] = useState(false);
     const [toolbarContainer, setToolbarContainer] = useState<HTMLDivElement | null>(null);
+    const paragraphs = useTopicParagraphs(edit, setEdit);
     const blockSectionProps = useTopicBlockSection();
     const deletingVersion = useTopicLocalConvergence(topicId, blocks => {
         setEdit(current => mergeConvergence(current, blocks));
@@ -76,7 +78,7 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
     const savedByNumber = new Map(edit.savedBlocks.map(block => [block.blockNumber, block]));
     const changedBlocks = edit.blocks.filter(block => changeKind(block, savedByNumber) !== null);
     const newBlocks = edit.blocks.filter(block => block.isNew && !block.deleted);
-    const modifiedBlockCount = changedBlocks.length + newBlocks.filter(block => changeKind(block, savedByNumber) === null).length;
+    const modifiedBlockCount = changedBlocks.length + newBlocks.filter(block => block.typeId !== "parrafo" && changeKind(block, savedByNumber) === null).length;
     const deletedBlocks = edit.blocks.filter(block => block.deleted && !block.isNew && !savedByNumber.get(block.blockNumber)?.deleted);
     const deletedBlocksForDisplay = edit.blocks.filter(block => block.deleted && !block.isNew);
     const deletedAttachmentChanges = edit.blocks.filter(block => isAttachmentBlock(block.typeId) && !block.isNew).reduce((count, block) =>
@@ -86,7 +88,6 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
     const hasChanges = changedBlocks.length > 0 || deletedBlocks.length > 0;
     const affectedBlockCount = modifiedBlockCount + deletedBlocks.length;
     const showActionsCard = deletedBlocks.length > 0 || affectedBlockCount > 1;
-    const requiresMessage = affectedBlockCount > 1;
     const singleChangedBlockNumber = !showActionsCard && changedBlocks.length === 1 ? changedBlocks[0].blockNumber : null;
     const hasInvalidBlock = uploading.size > 0 || edit.blocks.some(block => !block.deleted && block.typeId === "visualizacion" && changeKind(block, savedByNumber) !== null && validVisualizations.get(block.blockNumber) !== block.content) || edit.blocks.some(block => !block.deleted && !(block.isNew && block.typeId === "parrafo" && blockIsEmpty(block)) && blockContentIsInvalid(block));
     const convergenceChanged = !saving && !deletingVersion && (conflict || !sameConvergence(edit.savedBlocks.filter(block => !isAttachmentBlock(block.typeId)), initialBlocks.filter(block => !isAttachmentBlock(block.typeId))));
@@ -226,19 +227,9 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
             const anchorIndex = insertionAnchor === null ? -1 : deactivatedVisibleBlocks.findIndex(block => block.blockNumber === insertionAnchor);
             const previousBlock = deactivatedVisibleBlocks[anchorIndex];
             const nextBlock = deactivatedVisibleBlocks[anchorIndex + 1];
-            const localNumber = `new-${crypto.randomUUID()}`;
-            const block: WorkingBlock = {
-                id: localNumber,
-                blockNumber: localNumber,
-                typeId: "parrafo",
-                content: "",
-                order: orderBetween(previousBlock?.order ?? null, nextBlock?.order ?? null),
-                commentCount: 0,
-                isNew: true,
-                deleted: false,
-            };
+            const block = {...emptyParagraph(), order: orderBetween(previousBlock?.order ?? null, nextBlock?.order ?? null)};
             const blocks = [...deactivated.blocks, block].sort(compareContentBlocks);
-            return {...deactivated, blocks: normalizeTopicBlockOrders(blocks, current.savedBlocks, undefined, localNumber), activeBlockNumber: localNumber};
+            return {...deactivated, blocks: normalizeTopicBlockOrders(blocks, current.savedBlocks, undefined, block.blockNumber), activeBlockNumber: block.blockNumber};
         });
         setError(null);
     };
@@ -291,7 +282,7 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
         setSaving(true);
         setError(null);
         const input: SaveTopicEditInput = {
-            message: multiple ? state.message.trim() : null,
+            message: multiple ? state.message.trim() || null : null,
             changes: topicEditChanges(state),
         };
         const result = await post<SaveTopicEditInput, SaveTopicEditOutput>(`/topics/${encodeURIComponent(topicId)}/edits`, input);
@@ -357,7 +348,7 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
             <TopicBlockInsertButton onClick={() => startNewBlock(null)}/>
         </div>}
         {visibleBlocks.map((block, index) => {
-            const kind = changeKind(block, savedByNumber);
+            const kind = block.isNew ? "new" : changeKind(block, savedByNumber);
             const active = edit.activeBlockNumber === block.blockNumber;
             const last = index === visibleBlocks.length - 1;
             const insertAfterImage = block.typeId === "imagen" && !last;
@@ -395,7 +386,7 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
                             <TopicBlockTools topicId={topicId} block={block} actions={inlineActions(block)} hideDiscussion={block.isNew} openInPage={openToolsInPage} {...blockSectionProps(block.blockNumber)}/>
                         </div>
                         : block.typeId === "tabla" ? <div className={cn("min-w-0 py-2")}><EditableTableBlock topicId={topicId} block={block} footnoteNumbers={numberById} disabled={saving || uploading.size > 0} onChange={updateBlock}/><TopicBlockTools topicId={topicId} block={block} actions={inlineActions(block)} hideDiscussion={block.isNew} openInPage={openToolsInPage} {...blockSectionProps(block.blockNumber)}/></div>
-                        : active ? <TopicBlockEditForm topicId={topicId} block={block} isNew={block.isNew} blockTypes={blockTypes} footnoteNumbers={numberById} toolbarContainer={toolbarContainer}
+                        : active ? <TopicBlockEditForm paragraphs={paragraphs} topicId={topicId} block={block} isNew={block.isNew} blockTypes={blockTypes} footnoteNumbers={numberById} toolbarContainer={toolbarContainer}
                             documentInsertion={attachmentInsertion("documento")} datasetInsertion={attachmentInsertion("dataset")} onInsertVisualization={() => setInlinePopup({typeId: "visualizacion", after: block.blockNumber})} onInsertImage={() => setInlinePopup({typeId: "imagen", after: block.blockNumber})} onInsertTable={() => setInlinePopup({typeId: "tabla", after: block.blockNumber})} onChange={updateBlock} onDeleteEmpty={() => removeEmptyBlock(block.blockNumber)}/>
                         : <article
                             className="group/edit relative -mx-3 cursor-text rounded-lg px-3 py-2 outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30"
@@ -416,7 +407,7 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
                             <PencilSimpleIcon className="pointer-events-none absolute top-3 right-3 size-4 text-muted-foreground opacity-0 group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100"/>
                         </article>}
                     </div>
-                    {((active && block.typeId === "parrafo") || (singleChangedBlockNumber === block.blockNumber && (active || kind === "order" || block.typeId === "visualizacion" || block.typeId === "imagen" || block.typeId === "tabla"))) && <div
+                    {((active && block.typeId === "parrafo") || (singleChangedBlockNumber === block.blockNumber && (active || block.typeId === "parrafo" || kind === "order" || block.typeId === "visualizacion" || block.typeId === "imagen" || block.typeId === "tabla"))) && <div
                         className="flex items-start justify-between gap-2 pt-2 pb-2" draggable={false}
                         data-topic-editor-block={block.blockNumber}
                         onDragStart={event => event.stopPropagation()}>
@@ -461,9 +452,8 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
             deletedCount={deletedBlocks.length}
             deletedBlockNumber={deletedBlocks[0]?.blockNumber}
             message={edit.message}
-            requiresMessage={requiresMessage}
             saving={saving || uploading.size > 0}
-            saveDisabled={hasInvalidBlock || (requiresMessage && !edit.message.trim())}
+            saveDisabled={!hasChanges || hasInvalidBlock}
             error={error}
             shaking={shaking}
             onMessageChange={message => setEdit(current => ({...current, message}))}

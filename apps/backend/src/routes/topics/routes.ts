@@ -354,10 +354,7 @@ export const topicContentRoutes = (ctx: AppContext): Router => {
                     throw new TopicEditError(400, "La edición no contiene cambios.");
                 }
                 const changedBlockCount = changedExisting.length + newInputs.length;
-                const message = typeof input.message === "string" ? input.message.trim() : null;
-                if (changedBlockCount > 1 && !message) {
-                    throw new TopicEditError(400, "Ingresá un mensaje para la edición multibloque.");
-                }
+                const message = typeof input.message === "string" ? input.message.trim() || null : null;
                 if (message && message.length > 500) {
                     throw new TopicEditError(400, "El mensaje de edición no puede superar los 500 caracteres.");
                 }

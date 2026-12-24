@@ -116,8 +116,8 @@ export function serializeRichTextDocument(doc: ProseMirrorNode): string {
         doc: doc.toJSON() as RichTextContent["doc"],
     };
     for (const node of richTextInlineNodes(content.doc)) {
-        // Marks spanning surrounding text must not change the value atom's wire format.
-        if (node.type === "lcca_value" && "marks" in node) delete node.marks;
+        // Only text nodes can carry marks in the stored format.
+        if (node.type !== "text" && "marks" in node) delete node.marks;
         if (node.type === "footnote") node.attrs = footnoteNodeAttrs(node.attrs);
     }
     const serialized = JSON.stringify(content);

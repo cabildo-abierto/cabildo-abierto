@@ -7,10 +7,12 @@ import {footnoteNodeAttrs} from "./rich-text-schema";
 
 import {useEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
-import {EditorState, NodeSelection, TextSelection} from "prosemirror-state";
+import {EditorState, NodeSelection, TextSelection, type Command} from "prosemirror-state";
 import {EditorView} from "prosemirror-view";
-import {baseKeymap, toggleMark, chainCommands} from "prosemirror-commands";
+import {baseKeymap, toggleMark, chainCommands, splitBlockKeepMarks} from "prosemirror-commands";
 import {splitListItemKeepMarks, liftListItem, sinkListItem} from "prosemirror-schema-list";
+import type {TopicParagraphs} from "@/hooks/use-topic-paragraphs";
+import {topicClipboardSlice, preserveListEdges} from "./topic-clipboard";
 import {activeListType} from "./rich-text-lists";
 import {history, redo, undo} from "prosemirror-history";
 import {keymap} from "prosemirror-keymap";
@@ -18,6 +20,11 @@ import {isRichTextEmpty, richTextPlainText} from "@cabildo-abierto/utils";
 import type {AttachmentInsertionAction} from "@/components/attachments/attachment-insertion-picker";
 import {RichTextFloatingToolbar, type RichTextToolbarState} from "@/components/rich-text/rich-text-floating-toolbar";
 import {richTextDocumentFromString, richTextSchema, serializeRichTextDocument} from "@/components/rich-text/rich-text-schema";
+
+const insertLineBreak: Command = (state, dispatch) => {
+    dispatch?.(state.tr.replaceSelectionWith(richTextSchema.nodes.hard_break.create()).scrollIntoView());
+    return true;
+};
 
 function selectedLink(view: EditorView, from: number, to: number): RichTextToolbarState["link"] {
     let link: RichTextToolbarState["link"] = null;
@@ -75,7 +82,8 @@ function toolbarState(view: EditorView): RichTextToolbarState | null {
     };
 }
 
-export function RichTextEditor({topicId, content, footnoteNumbers, toolbarContainer, onChange, onDeleteEmpty, documentInsertion, datasetInsertion, onInsertVisualization, onInsertImage, onInsertTable}: {
+export function RichTextEditor({paragraphs, topicId, content, footnoteNumbers, toolbarContainer, onChange, onDeleteEmpty, documentInsertion, datasetInsertion, onInsertVisualization, onInsertImage, onInsertTable}: {
+    paragraphs?: TopicParagraphs
     topicId?: string
     content: string
     footnoteNumbers?: ReadonlyMap<string, number>
@@ -89,6 +97,8 @@ export function RichTextEditor({topicId, content, footnoteNumbers, toolbarContai
     onDeleteEmpty: () => void
 }) {
     const mountRef = useRef<HTMLDivElement>(null);
+    const paragraphsRef = useRef(paragraphs);
+    paragraphsRef.current = paragraphs;
     const initialContentRef = useRef(content);
     const toolbarElementRef = useRef<HTMLDivElement | null>(null);
     const onChangeRef = useRef(onChange);
@@ -110,40 +120,41 @@ export function RichTextEditor({topicId, content, footnoteNumbers, toolbarContai
 
     useEffect(() => {
         if (!mountRef.current) return;
-        const editor = new EditorView(mountRef.current, {
-            state: EditorState.create({
-                doc: richTextDocumentFromString(initialContentRef.current),
-                plugins: [
-                    history(),
-                    keymap({
-                        "Mod-b": toggleMark(richTextSchema.marks.bold),
-                        "Mod-i": toggleMark(richTextSchema.marks.italic),
-                        "Mod-z": undo,
-                        "Mod-y": redo,
-                        "Mod-Shift-z": redo,
-                        Enter: (state, dispatch, view) => {
-                            if (state.selection instanceof TextSelection && activeListType(state.selection)) {
-                                return chainCommands(splitListItemKeepMarks(richTextSchema.nodes.list_item), liftListItem(richTextSchema.nodes.list_item))(state, dispatch, view);
-                            }
-                            dispatch?.(state.tr.replaceSelectionWith(richTextSchema.nodes.hard_break.create()).scrollIntoView());
-                            return true;
-                        },
-                        "Shift-Enter": (state, dispatch) => {
-                            dispatch?.(state.tr.replaceSelectionWith(richTextSchema.nodes.hard_break.create()).scrollIntoView());
-                            return true;
-                        },
-                        Tab: sinkListItem(richTextSchema.nodes.list_item),
-                        "Shift-Tab": liftListItem(richTextSchema.nodes.list_item),
-                        Backspace: state => {
-                            if (state.selection instanceof TextSelection && activeListType(state.selection)) return false;
-                            if (!isRichTextEmpty(serializeRichTextDocument(state.doc))) return false;
-                            onDeleteEmptyRef.current();
-                            return true;
-                        },
-                    }),
-                    keymap(baseKeymap),
-                ],
+        const initial = paragraphsRef.current?.initial;
+        const redoEdit = chainCommands(() => paragraphsRef.current?.redo() ?? false, redo);
+        const plugins = [
+            history(),
+            keymap({
+                "Mod-b": toggleMark(richTextSchema.marks.bold),
+                "Mod-i": toggleMark(richTextSchema.marks.italic),
+                "Mod-z": chainCommands(undo, () => paragraphsRef.current?.undo() ?? false),
+                "Mod-y": redoEdit,
+                "Mod-Shift-z": redoEdit,
+                Enter: (state, dispatch, view) => {
+                    if (state.selection instanceof TextSelection && activeListType(state.selection)) {
+                        return chainCommands(splitListItemKeepMarks(richTextSchema.nodes.list_item), liftListItem(richTextSchema.nodes.list_item))(state, dispatch, view);
+                    }
+                    return (paragraphsRef.current ? splitBlockKeepMarks : insertLineBreak)(state, dispatch, view);
+                },
+                "Shift-Enter": insertLineBreak,
+                Tab: sinkListItem(richTextSchema.nodes.list_item),
+                "Shift-Tab": liftListItem(richTextSchema.nodes.list_item),
+                Backspace: state => {
+                    if (state.selection instanceof TextSelection && activeListType(state.selection)) return false;
+                    if (paragraphsRef.current?.join(state)) return true;
+                    if (!isRichTextEmpty(serializeRichTextDocument(state.doc))) return false;
+                    onDeleteEmptyRef.current();
+                    return true;
+                },
             }),
+            keymap(baseKeymap),
+        ];
+        const editor = new EditorView(mountRef.current, {
+            state: initial?.reconfigure({plugins}) ?? EditorState.create({
+                doc: richTextDocumentFromString(initialContentRef.current), plugins,
+            }),
+            clipboardTextParser: paragraphsRef.current ? (text, context) => topicClipboardSlice(text, context.marks()) : undefined,
+            transformPasted: paragraphsRef.current ? preserveListEdges : undefined,
             attributes: {
                 class: "m-0 min-h-5 whitespace-pre-wrap break-words p-0 text-sm leading-relaxed outline-none",
                 role: "textbox",
@@ -217,6 +228,13 @@ export function RichTextEditor({topicId, content, footnoteNumbers, toolbarContai
             dispatchTransaction(transaction) {
                 const nextState = editor.state.apply(transaction);
                 if (transaction.docChanged) {
+                    // Older topics can contain several paragraphs in one block. Leave them
+                    // together until a transaction changes their top-level structure.
+                    if (paragraphsRef.current && nextState.doc.childCount > 1
+                        && nextState.doc.childCount !== editor.state.doc.childCount) {
+                        paragraphsRef.current.split(editor.state, nextState, Boolean(transaction.getMeta("paste")));
+                        return;
+                    }
                     const serialized = serializeRichTextDocument(nextState.doc);
                     if (richTextPlainText(serialized).length > 20_000 || serialized.length > 100_000) return;
                     if (onChangeRef.current(serialized) === false) return;
@@ -227,6 +245,7 @@ export function RichTextEditor({topicId, content, footnoteNumbers, toolbarContai
         });
         setView(editor);
         editor.focus();
+        if (initial) editor.dispatch(editor.state.tr.scrollIntoView());
         setToolbar(toolbarState(editor));
 
         const closeOnOutsidePointer = (event: PointerEvent) => {

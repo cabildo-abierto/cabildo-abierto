@@ -5,9 +5,20 @@
   margin: 0 !important;
 }
 
-.rich-text-content ul,
-.ProseMirror ul {
+:is(.rich-text-content, .ProseMirror) ul {
   list-style-type: disc;
+}
+
+:is(.rich-text-content, .ProseMirror) li ul {
+  list-style-type: circle;
+}
+
+:is(.rich-text-content, .ProseMirror) li li ul {
+  list-style-type: square;
+}
+
+:is(.rich-text-content, .ProseMirror) li li li ul {
+  list-style-type: "– ";
 }
 
 .rich-text-content ol,

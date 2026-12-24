@@ -21,7 +21,7 @@ export function persistedBlocks(blocks: TopicEditableBlock[]): WorkingBlock[] {
     return blocks.map(block => ({...block, isNew: false}));
 }
 
-function emptyParagraph(): WorkingBlock {
+export function emptyParagraph(): WorkingBlock {
     const localNumber = `new-${crypto.randomUUID()}`;
     return {
         id: localNumber,

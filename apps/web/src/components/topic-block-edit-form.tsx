@@ -5,6 +5,7 @@ import {richTextPlainText} from "@cabildo-abierto/utils";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import type {AttachmentInsertionAction} from "@/components/attachments/attachment-insertion-picker";
+import type {TopicParagraphs} from "@/hooks/use-topic-paragraphs";
 import {RichTextEditor} from "@/components/rich-text/rich-text-editor";
 import {cn} from "@/lib/utils";
 
@@ -14,7 +15,8 @@ function BlockTypeIcon({typeId}: {typeId: BlockType["id"]}) {
     return <span className="inline-flex size-4 items-center justify-center text-sm font-semibold leading-none" aria-hidden="true">P</span>;
 }
 
-export function TopicBlockEditForm({topicId, block, isNew, blockTypes, footnoteNumbers, toolbarContainer, onChange, onDeleteEmpty, documentInsertion, datasetInsertion, onInsertVisualization, onInsertImage, onInsertTable}: {
+export function TopicBlockEditForm({paragraphs, topicId, block, isNew, blockTypes, footnoteNumbers, toolbarContainer, onChange, onDeleteEmpty, documentInsertion, datasetInsertion, onInsertVisualization, onInsertImage, onInsertTable}: {
+    paragraphs: TopicParagraphs
     topicId: string
     block: TopicBlock
     isNew: boolean
@@ -36,7 +38,7 @@ export function TopicBlockEditForm({topicId, block, isNew, blockTypes, footnoteN
     };
 
     return <div className="relative -mx-3 px-3 py-2">
-        {block.typeId === "parrafo" ? <RichTextEditor topicId={topicId} key={block.blockNumber} content={block.content} footnoteNumbers={footnoteNumbers} toolbarContainer={toolbarContainer}
+        {block.typeId === "parrafo" ? <RichTextEditor paragraphs={paragraphs} topicId={topicId} key={paragraphs.revision} content={block.content} footnoteNumbers={footnoteNumbers} toolbarContainer={toolbarContainer}
             documentInsertion={documentInsertion} datasetInsertion={datasetInsertion} onInsertVisualization={onInsertVisualization} onInsertImage={onInsertImage} onInsertTable={onInsertTable} onChange={content => onChange({...block, content})} onDeleteEmpty={onDeleteEmpty}/> : <Input
             value={block.content}
             onChange={event => onChange({...block, content: event.target.value})}

@@ -4,12 +4,11 @@ import {Input} from "@/components/ui/input";
 import {TopicEditActionButtons} from "@/components/topic-edit-action-buttons";
 import {cn} from "@/lib/utils";
 
-export function TopicEditActionsCard({modifiedCount, deletedCount, deletedBlockNumber, message, requiresMessage, saving, saveDisabled, error, shaking, onMessageChange, onCancel, onSave, onShakeEnd}: {
+export function TopicEditActionsCard({modifiedCount, deletedCount, deletedBlockNumber, message, saving, saveDisabled, error, shaking, onMessageChange, onCancel, onSave, onShakeEnd}: {
     modifiedCount: number
     deletedCount: number
     deletedBlockNumber?: string
     message: string
-    requiresMessage: boolean
     saving: boolean
     saveDisabled: boolean
     error: string | null
@@ -41,11 +40,11 @@ export function TopicEditActionsCard({modifiedCount, deletedCount, deletedBlockN
             {!onlyDeletion && deletedCount > 0 && <div className="flex items-center gap-2 text-muted-foreground">
                 <span>{deletedCount} {deletedCount === 1 ? "bloque borrado" : "bloques borrados"}</span>
             </div>}
-            {requiresMessage && <div>
-                <Input value={message} onChange={event => onMessageChange(event.target.value)} placeholder="Mensaje de edición" maxLength={500}/>
+            {!onlyDeletion && <div>
+                <Input value={message} onChange={event => onMessageChange(event.target.value)} aria-label="Motivo de edición (opcional)" placeholder="Motivo de edición (opcional)" maxLength={500}/>
             </div>}
             {error && <p className="text-xs text-destructive">{error}</p>}
-            <TopicEditActionButtons confirmCancel={requiresMessage} saving={saving} saveDisabled={saveDisabled} onCancel={onCancel} onSave={onSave}/>
+            <TopicEditActionButtons confirmCancel={!onlyDeletion} saving={saving} saveDisabled={saveDisabled} onCancel={onCancel} onSave={onSave}/>
         </CardContent>
     </Card>;
 }
