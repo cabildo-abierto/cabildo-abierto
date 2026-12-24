@@ -2,7 +2,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {EyeIcon, EyeSlashIcon} from '@phosphor-icons/react';
 import type {StaticTableContent} from '@cabildo-abierto/api';
-import {isRichTextEmpty} from '@cabildo-abierto/utils';
+import {isRichTextEmpty, parseTableBlock, staticTableCells} from '@cabildo-abierto/utils';
 import {Button} from '@/components/ui/button';
 import {NumberInput} from '@/components/ui/number-input';
 import {EditableTableCell} from './editable-table-cell';
@@ -59,7 +59,21 @@ export function StaticTableEditor({value, topicId, onChange, inline = false, dis
         content={content} row={row} column={column} active={active === `${row}:${column}`} disabled={disabled}
         topicId={topicId} footnoteNumbers={numbers} onActivate={activateCell} onUpdate={updateCell}/>,
     [active, disabled, topicId, numbers, activateCell, updateCell]);
-    return <div ref={container} className={cn('space-y-3')}>
+    return <div ref={container} className={cn('space-y-3')} onPasteCapture={event => {
+        if (disabled || active !== '-1:0' || !value.showHeaders || !(event.target instanceof Element)
+            || !container.current?.contains(event.target.closest('th [contenteditable="true"]'))) return;
+        const text = event.clipboardData.getData('text/plain');
+        if (!text.includes('\t') || text.length > 100_000 || !staticTableCells(value).every(cell => isRichTextEmpty(cell))) return;
+        const [headers, ...rows] = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').map(line => line.split('\t'));
+        if (headers.length < 2 || !rows.length) return;
+        const next = parseTableBlock(JSON.stringify({...value, headers, rows}));
+        if (next?.mode !== 'static') return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (onChange(next) === false) return;
+        setActive(null);
+        setDimensions({rows: rows.length, columns: headers.length});
+    }}>
         {!inline && <>
             <div className={cn('flex flex-wrap items-end gap-2')}>
                 <label className={cn('grid gap-1 text-xs')}>Filas<NumberInput min={1} max={100} value={dimensions.rows} onValueChange={rows => setDimensions({...dimensions, rows})}/></label>

@@ -82,7 +82,8 @@ function toolbarState(view: EditorView): RichTextToolbarState | null {
     };
 }
 
-export function RichTextEditor({paragraphs, topicId, content, footnoteNumbers, toolbarContainer, onChange, onDeleteEmpty, documentInsertion, datasetInsertion, onInsertVisualization, onInsertImage, onInsertTable}: {
+export function RichTextEditor({initialClick, paragraphs, topicId, content, footnoteNumbers, toolbarContainer, onChange, onDeleteEmpty, documentInsertion, datasetInsertion, onInsertVisualization, onInsertImage, onInsertTable}: {
+    initialClick?: {left: number; top: number}
     paragraphs?: TopicParagraphs
     topicId?: string
     content: string
@@ -99,6 +100,7 @@ export function RichTextEditor({paragraphs, topicId, content, footnoteNumbers, t
     const mountRef = useRef<HTMLDivElement>(null);
     const paragraphsRef = useRef(paragraphs);
     paragraphsRef.current = paragraphs;
+    const initialClickRef = useRef(initialClick);
     const initialContentRef = useRef(content);
     const toolbarElementRef = useRef<HTMLDivElement | null>(null);
     const onChangeRef = useRef(onChange);
@@ -244,6 +246,15 @@ export function RichTextEditor({paragraphs, topicId, content, footnoteNumbers, t
             },
         });
         setView(editor);
+        const click = initialClickRef.current;
+        if (click) {
+            const bounds = editor.dom.getBoundingClientRect();
+            const hit = editor.posAtCoords({
+                left: Math.max(bounds.left, Math.min(click.left, bounds.right - 1)),
+                top: Math.max(bounds.top, Math.min(click.top, bounds.bottom - 1)),
+            });
+            if (hit) editor.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(hit.pos))));
+        }
         editor.focus();
         if (initial) editor.dispatch(editor.state.tr.scrollIntoView());
         setToolbar(toolbarState(editor));

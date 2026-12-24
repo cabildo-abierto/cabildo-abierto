@@ -1,5 +1,6 @@
 "use client";
 
+import {voteButton} from "@/components/vote-styles";
 import {useState} from "react";
 import type {DiscussionComment} from "@cabildo-abierto/api";
 import {KeyReturnIcon, XIcon} from "@phosphor-icons/react";
@@ -31,7 +32,7 @@ export function CommentComposer({replyTo, rejectionLabel, replicaVote, onPublish
     };
 
     const suggestedVote = rejectionLabel ? "reject" : replicaVote ?? null;
-    const voting = suggestedVote !== null;
+    const voteStyle = suggestedVote && voteButton[suggestedVote];
     const rejection = suggestedVote === "reject";
     const acceptance = suggestedVote === "accept";
     return <div className="relative">
@@ -48,26 +49,26 @@ export function CommentComposer({replyTo, rejectionLabel, replicaVote, onPublish
                 if (!publishing && content.trim()) void publish();
             }}
             maxLength={20_000}
-            autoFocus={voting}
+            autoFocus={!!suggestedVote}
             className={cn(
                 "min-h-[3lh] cursor-text resize-none rounded-lg pb-8",
                 rejection && "border-red-500/60 bg-red-500/5 text-red-950 focus-visible:border-red-500 focus-visible:ring-2 focus-visible:ring-red-500/20 dark:border-red-400/60 dark:bg-red-500/10 dark:text-red-100 dark:focus-visible:border-red-400",
                 acceptance && "border-green-500/60 bg-green-500/5 text-green-950 focus-visible:border-green-500 focus-visible:ring-2 focus-visible:ring-green-500/20 dark:border-green-400/60 dark:bg-green-500/10 dark:text-green-100 dark:focus-visible:border-green-400",
-                !voting && "border-[rgb(229_229_229)] focus-visible:border-ring focus-visible:ring-0 dark:border-[rgb(38_38_38)] dark:focus-visible:border-ring",
+                !suggestedVote && "border-[rgb(229_229_229)] focus-visible:border-ring focus-visible:ring-0 dark:border-[rgb(38_38_38)] dark:focus-visible:border-ring",
             )}/>
             <div className="absolute right-1 bottom-1 flex items-center gap-1">
-            {replyTo && !publishing && <Button type="button" variant="ghost" size="icon-lg" className={cn("size-7 p-0", rejection && "text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300", acceptance && "text-green-700 hover:bg-green-500/10 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300")}
+            {replyTo && !publishing && <Button type="button" variant="ghost" size="icon-lg" className={cn("size-7 p-0", voteStyle)}
                 onClick={() => { setContent(""); onCancel?.(); }} disabled={publishing}
                 aria-label="Cancelar respuesta" title="Cancelar respuesta">
                 <XIcon className="size-3"/>
             </Button>}
-            {!replyTo && !publishing && <Button type="button" variant="ghost" size="icon-lg" className={cn("size-7 p-0", rejection && "text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300", acceptance && "text-green-700 hover:bg-green-500/10 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300")}
+            {!replyTo && !publishing && <Button type="button" variant="ghost" size="icon-lg" className={cn("size-7 p-0", voteStyle)}
                 onClick={() => setContent("")} disabled={publishing || !content}
                 aria-label="Cancelar comentario" title="Cancelar">
                 <XIcon className="size-3"/>
             </Button>}
             <Button type="button" variant="ghost" size={publishing ? "sm" : "icon-lg"}
-                className={cn("h-7 rounded-md", publishing ? "cursor-default gap-1.5 bg-transparent px-2 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent" : "w-7 p-0 [&_svg]:size-5", !publishing && rejection && "text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300", !publishing && acceptance && "text-green-700 hover:bg-green-500/10 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300", !publishing && !voting && "hover:bg-muted dark:hover:bg-muted/50")}
+                className={cn("h-7 rounded-md", publishing ? "cursor-default gap-1.5 bg-transparent px-2 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent" : "w-7 p-0 [&_svg]:size-5", !publishing && voteStyle, !publishing && !suggestedVote && "hover:bg-muted dark:hover:bg-muted/50")}
                 onClick={() => void publish()} disabled={!publishing && !content.trim()} aria-disabled={publishing} aria-busy={publishing}
                 aria-label={publishing ? "Publicando comentario" : "Publicar comentario"} title={publishing ? "Publicando…" : "Publicar"}>
                 {publishing ? <><Spinner className={cn("size-3.5")} aria-label="Publicando comentario"/><span aria-live="polite">Publicando…</span></> : <KeyReturnIcon/>}

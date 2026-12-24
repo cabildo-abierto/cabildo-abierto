@@ -58,6 +58,7 @@ export const env = cleanEnv(process.env, {
     LIBREOFFICE_PATH: str({default: 'libreoffice'}),
     DATABASE_URL: str(),
     DEV_DB_LATENCY_MS: num({default: 0}),
+    FAST_BADGE_PROGRESS: bool({default: false}),
     MAX_CONNECTIONS: num({devDefault: 2}),
     RUN_CRONS: bool({devDefault: false}),
     MIRROR_EXTENDED_USERS: bool({devDefault: false}),

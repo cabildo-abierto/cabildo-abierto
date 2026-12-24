@@ -1,4 +1,5 @@
 "use client";
+import {voteIndicator} from "@/components/vote-styles";
 import {EditableTableBlock} from '@/components/tables/editable-table-block';
 import {TableEditorPopup} from '@/components/tables/table-editor-popup';
 
@@ -40,9 +41,10 @@ import {useTopicFootnotes} from "@/hooks/use-topic-footnotes";
 import {normalizeTopicBlockOrders} from "@/components/topic-block-order";
 import {TopicFootnoteList} from "@/components/rich-text/topic-footnote-list";
 
-function changeBarClass(kind: Exclude<ChangeKind, null>): string {
-    if (kind === "new") return "bg-green-500";
-    if (kind === "content") return "bg-yellow-500";
+function changeBarClass(kind: Exclude<ChangeKind, null> | "deleted"): string {
+    if (kind === "deleted") return voteIndicator.reject;
+    if (kind === "new") return voteIndicator.accept;
+    if (kind === "content") return "bg-yellow-500/60 dark:bg-yellow-300/50";
     return "bg-blue-500";
 }
 
@@ -348,7 +350,8 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
             <TopicBlockInsertButton onClick={() => startNewBlock(null)}/>
         </div>}
         {visibleBlocks.map((block, index) => {
-            const kind = block.isNew ? "new" : changeKind(block, savedByNumber);
+            const kind = block.deleted && !savedByNumber.get(block.blockNumber)?.deleted
+                ? "deleted" : block.isNew ? "new" : changeKind(block, savedByNumber);
             const active = edit.activeBlockNumber === block.blockNumber;
             const last = index === visibleBlocks.length - 1;
             const insertAfterImage = block.typeId === "imagen" && !last;
@@ -359,7 +362,7 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
             return <div key={block.blockNumber} className="contents">
                 <TopicBlockFrame block={block}><div className={cn("group/block relative")}>
                     <div
-                        className={cn("relative", draggedBlock === block.blockNumber && "opacity-50")}
+                        className={cn("relative", kind === "deleted" && "pl-3", draggedBlock === block.blockNumber && "opacity-50")}
                         data-topic-editor-block={block.blockNumber}
                         draggable={!saving && !block.deleted}
                         onDragStart={event => {
@@ -370,9 +373,8 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
                         onDragEnter={() => { if (!block.deleted) moveDraggedBlock(block.blockNumber); }}
                         onDragOver={event => event.preventDefault()}
                         onDragEnd={() => setDraggedBlock(null)}>
-                        {block.typeId !== "imagen" && changeIndicator}
+                        {(block.deleted || block.typeId !== "imagen") && changeIndicator}
                         {block.deleted ? <TopicDeletedBlockItem block={block} topicId={topicId} openInPage={openToolsInPage}
-                            newlyDeleted={!savedByNumber.get(block.blockNumber)?.deleted}
                             onRestore={() => restoreBlock(block.blockNumber)} toolsProps={blockSectionProps(block.blockNumber)}/>
                         : block.typeId === "imagen" ? <EditableImageBlock block={block} changeIndicator={changeIndicator} disabled={saving} onChange={updateBlock}
                             onEdit={() => setInlinePopup({typeId: "imagen", blockNumber: block.blockNumber, content: block.content})}

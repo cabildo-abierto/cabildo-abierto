@@ -1,5 +1,6 @@
 "use client";
 
+import {topicMetadataUrl} from "@/lib/topic-metadata-url";
 import {cn} from "@/lib/utils";
 
 import {useId, useState, type FormEvent} from "react";
@@ -38,10 +39,11 @@ export function TopicTitleEditForm({topic}: {topic: TopicSummary}) {
         setSaving(false);
         if ("error" in result) { setError(result.error); return; }
         toast({title: "Se guardó la edición", experience: result.value.experience});
+        void queryClient.invalidateQueries({queryKey: ["topics"]});
         await queryClient.invalidateQueries({queryKey: ["topic", topic.id]});
         await queryClient.invalidateQueries({queryKey: ["topic-title-edits", topic.id]});
         setOpen(false);
-        router.push(`/tema/${encodeURIComponent(result.value.edit.topic.slug)}/titulo#propuesta-${encodeURIComponent(result.value.edit.id)}`);
+        router.push(topicMetadataUrl(result.value.edit.topic.slug, result.value.edit.id));
     };
     return <AlertDialog open={open} onOpenChange={value => {
         if (saving) return;
@@ -59,7 +61,7 @@ export function TopicTitleEditForm({topic}: {topic: TopicSummary}) {
                 <p className={cn("break-all text-xs text-muted-foreground")}>El URL: /tema/{slug}{topic.visibility === "private" ? `-${topic.id}` : ""}</p>
                 <TopicAreaSelector value={categoryIds} onChange={setCategoryIds} disabled={saving}/>
                 <div className={cn("space-y-2")}>
-                    <Label htmlFor={`${fieldId}-message`}>Motivo (opcional)</Label>
+                    <Label htmlFor={`${fieldId}-message`}>Motivo</Label>
                     <Textarea id={`${fieldId}-message`} value={message} onChange={event => setMessage(event.target.value)} maxLength={500} disabled={saving}/>
                 </div>
                 {error && <p role="alert" className={cn("text-sm text-destructive")}>{error}</p>}

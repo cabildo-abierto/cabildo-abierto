@@ -1,3 +1,4 @@
+import type {TopicListQuery} from '@cabildo-abierto/api';
 import {topicCategoryIds} from './categories.js';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {sql, type Kysely, type Transaction} from 'kysely';
@@ -7,9 +8,10 @@ import {TopicActionError} from './topic-title-edits.js';
 type Database = Kysely<DB> | Transaction<DB>;
 // Request-scoped identity also reaches nested dataset and visualization resolvers.
 export const topicAccessContext = new AsyncLocalStorage<{userId: string | null; topicId?: string}>();
-export function visibleTopic(topicId = sql.ref('topic.id')) {
+export function visibleTopic(topicId = sql.ref('topic.id'), visibility?: TopicListQuery['visibility']) {
     const userId = topicAccessContext.getStore()?.userId ?? null;
     return sql<boolean>`EXISTS (SELECT 1 FROM topic AS accessible_topic WHERE accessible_topic.id = ${topicId}
+        ${visibility ? sql`AND accessible_topic.visibility = ${visibility}` : sql``}
         AND (accessible_topic.visibility = 'public' OR EXISTS (SELECT 1 FROM topic_member
             WHERE topic_member.topic_id = accessible_topic.id AND topic_member.user_id = ${userId})))`;
 }

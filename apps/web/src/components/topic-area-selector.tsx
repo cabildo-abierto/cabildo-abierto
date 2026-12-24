@@ -21,7 +21,7 @@ export function TopicAreaSelector({value, onChange, disabled = false, children}:
         <div className={cn(children && "grid grid-cols-2 gap-2 [&>button]:w-full max-sm:[&>button]:px-2")}>
             <DropdownMenu>
                 <DropdownMenuTrigger aria-label="Agregar categoría" disabled={disabled || !available.length}
-                    render={<Button type="button" variant="outline"/>}>
+                    render={<Button type="button" variant="outline" className={cn("border-input bg-input/20 bg-clip-border")}/>}>
                     <PlusIcon aria-hidden="true"/>Categoría
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className={cn("max-h-72 w-64")}>

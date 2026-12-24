@@ -1,5 +1,6 @@
 "use client";
 
+import {topicMetadataUrl} from "@/lib/topic-metadata-url";
 import {useId, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import type {TopicTitleEdit, DiscussionCommentsOutput} from "@cabildo-abierto/api";
@@ -49,7 +50,7 @@ export function TopicTitleEditDetail({edit, commentsOpen, onCommentsOpenChange}:
             <div className="min-h-0 overflow-hidden">
                 <DiscussionComments comments={comments.data ?? null} loading={comments.isPending} error={comments.error?.message ?? null}
                     filteredVersion={null} rejectionVersion={rejecting ? edit : null} scope="title" readOnly={edit.status === "deleted"}
-                    conversationHref={`/tema/${encodeURIComponent(edit.topic.slug)}/titulo#propuesta-${encodeURIComponent(edit.id)}`} pageLayout onShowAll={() => {}}
+                    conversationHref={topicMetadataUrl(edit.topic.slug, edit.id)} pageLayout onShowAll={() => {}}
                     onCancelRejection={() => setRejecting(false)} onDelete={actions.deleteComment}
                     onPublish={async (content, replyToId, _rootId, reject, replica) => {
                         const success = await actions.publish({content, replyToId, reject, replica});

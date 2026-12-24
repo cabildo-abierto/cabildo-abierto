@@ -15,8 +15,8 @@ export function TopicTitleEditsHeader() {
         </nav>
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 space-y-1">
-                <h1 className="text-xl font-semibold">Metadatos</h1>
-                <p className="break-words text-sm text-muted-foreground">{topic.title}</p>
+                <h1 className="break-words text-xl font-semibold">{topic.title}</h1>
+                <p className="text-sm text-muted-foreground">Metadatos</p>
             </div>
             {user && <div className="shrink-0"><TopicTitleEditForm topic={topic}/></div>}
         </div>

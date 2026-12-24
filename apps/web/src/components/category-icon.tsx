@@ -1,7 +1,7 @@
 import {
     DatabaseIcon, BankIcon, BooksIcon, CoinsIcon, ChatCircleIcon, ChatsCircleIcon,
     MapTrifoldIcon, CookingPotIcon, FilmSlateIcon, FlaskIcon, GlobeHemisphereWestIcon,
-    GraduationCapIcon, LightbulbIcon, MusicNotesIcon, PaintBrushIcon,
+    GraduationCapIcon, HandsPrayingIcon, HeartbeatIcon, LightbulbIcon, MusicNotesIcon, PaintBrushIcon,
     PencilSimpleIcon, QuotesIcon, ScalesIcon, ScrollIcon, SoccerBallIcon,
     TagIcon, TreeIcon, UsersThreeIcon, PlantIcon, MaskHappyIcon,
     type Icon, type IconProps,
@@ -26,6 +26,8 @@ const categoryIcons: Record<string, Icon> = {
     "territorio-urbanismo": MapTrifoldIcon,
     ambiente: TreeIcon,
     gastronomia: CookingPotIcon,
+    salud: HeartbeatIcon,
+    religion: HandsPrayingIcon,
     ediciones: PencilSimpleIcon,
     comentarios: ChatCircleIcon,
     replicas: ChatsCircleIcon,

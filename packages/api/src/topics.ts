@@ -3,11 +3,12 @@ import {z} from 'zod';
 import {actionErrors, idParams, emptySuccess, jsonBody, optionalSessionSecurity, sessionSecurity, errorResponse, successResponse, type ApiContract} from './common';
 import {publicUserSchema} from './auth';
 
+const topicVisibility = z.enum(['public', 'private']);
 export const topicSummarySchema = z.object({
     id: z.string().describe('Identificador del tema.'),
     slug: z.string().describe('Nombre del tema en la URL.'),
     title: z.string().describe('Título del tema.'),
-    visibility: z.enum(['public', 'private']).optional(),
+    visibility: topicVisibility.optional(),
     role: z.enum(['member', 'admin']).nullable().optional(),
     categoryIds: z.array(z.string()).optional(),
 }).meta({id: 'TopicSummary'});
@@ -64,6 +65,7 @@ export const topicBlocksSchema = z.object({
 
 const searchBlockTypesPattern = blockTypeIdSchema.options.join('|');
 export const topicListQuerySchema = z.object({
+    visibility: topicVisibility.optional().describe('Filtrar por visibilidad entre los temas accesibles para la cuenta.'),
     offset: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0).describe('Cantidad de temas que se omiten para paginar.'),
     limit: z.number().int().min(1).max(50).default(20).describe('Cantidad máxima de temas por página.'),
 });
@@ -106,7 +108,7 @@ export const saveTopicEditOutputSchema = topicBlocksSchema.extend(experienceFiel
 export const createTopicSchema = z.object({
     title: z.string(),
     categoryIds: z.array(z.string()).max(50).optional(),
-    visibility: z.enum(['public', 'private']).default('public'),
+    visibility: topicVisibility.default('public'),
     privateKey: z.string().regex(/^[0-9a-f]{12}$/).optional().describe('Sufijo de la URL privada. Si se omite, se genera automáticamente.'),
 });
 const editBodySchema = z.union([saveTopicEditSchema, createMetadataEditSchema, createTitleEditSchema.extend({changes: z.never().optional(), blocks: z.never().optional(), baseBlocks: z.never().optional()})]);
@@ -335,6 +337,7 @@ export type TopicTitleEditsOutput = z.output<typeof titleEditsOutputSchema>;
 export type TopicSummary = z.output<typeof topicSummarySchema>;
 export type CreateTopicInput = z.output<typeof createTopicSchema>;
 export type CreateTopicOutput = z.output<typeof topicOutputSchema>;
+export type TopicListQuery = z.output<typeof topicListQuerySchema>;
 export type TopicListOutput = z.output<typeof topicListSchema>;
 export type TopicListResult = TopicListOutput['results'][number];
 export type TopicMatch = z.output<typeof topicMatchSchema>;

@@ -1,5 +1,6 @@
 "use client";
 
+import {voteButton} from "@/components/vote-styles";
 import {useState, type ReactNode} from "react";
 import type {TopicTitleEdit} from "@cabildo-abierto/api";
 import {CheckIcon, DotsThreeIcon, TrashIcon, XIcon} from "@phosphor-icons/react";
@@ -24,7 +25,7 @@ export function TopicTitleEditActions({edit, pending, pendingVote, onAccept, onR
             {canReact && <><Button variant="ghost" size="sm" disabled={disabled} aria-pressed={edit.userReaction === "accept"} aria-busy={pendingVote === "accept"}
                 aria-label={edit.userReaction === "accept" ? "Cancelar aceptación" : "Aceptar"}
                 title={`${edit.userReaction === "accept" ? "Cancelar aceptación" : "Aceptar"} · ${edit.acceptCount} aceptaciones`}
-                className={cn("pl-0 text-green-600 hover:bg-green-500/10 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300", edit.userReaction === "accept" && "bg-green-500/15")}
+                className={cn("pl-0", voteButton.accept)}
                 onClick={() => {
                     if (edit.userReaction === "reject") setDialog("switch");
                     else void (edit.userReaction === "accept" ? onCancelReaction(false) : onAccept());
@@ -34,7 +35,7 @@ export function TopicTitleEditActions({edit, pending, pendingVote, onAccept, onR
             <Button variant="ghost" size="sm" disabled={disabled} aria-pressed={edit.userReaction === "reject"} aria-busy={pendingVote === "reject"}
                 aria-label={edit.userReaction === "reject" ? "Cancelar rechazo" : "Rechazar"}
                 title={`${edit.userReaction === "reject" ? "Cancelar rechazo" : "Rechazar"} · ${edit.rejectCount} rechazos`}
-                className={cn("pl-0 text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300", edit.userReaction === "reject" && "bg-red-500/15")}
+                className={cn("pl-0", voteButton.reject)}
                 onClick={() => edit.userReaction === "reject" ? setDialog("cancel") : onReject()}>
                 {pendingVote === "reject" ? <Spinner/> : <XIcon/>}<span className="tabular-nums">{edit.rejectCount}</span>
             </Button>

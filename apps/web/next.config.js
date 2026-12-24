@@ -5,6 +5,13 @@
 nextConfig = {
     output: "standalone",
     reactStrictMode: false,
+    async redirects() {
+        return [{
+            source: "/tema/:id/titulo/:path*",
+            destination: "/tema/:id/meta/:path*",
+            permanent: true,
+        }];
+    },
     logging: {
         fetches: {
             fullUrl: true

@@ -9,6 +9,7 @@ export function topicSearchRoutes(ctx: AppContext) {
         try {
             const value = await searchTopics(ctx.kysely, {
                 search: req.query.q.trim(),
+                visibility: req.query.visibility,
                 offset: req.query.offset, limit: req.query.limit,
                 types: (req.query.types ? req.query.types.split(',') : []) as BlockType['id'][],
                 history: req.query.history !== 'false', comments: req.query.comments !== 'false',

@@ -1,5 +1,6 @@
 "use client";
 
+import {topicMetadataUrl} from "@/lib/topic-metadata-url";
 import {TopicInvitationNotification} from '@/components/topic-invitation-notification';
 import {useRouter} from "next/navigation";
 import Link from "next/link";
@@ -17,10 +18,11 @@ import {useEffect, useRef} from "react";
 function notificationHref(item: Notification): string {
     if (item.targetDeleted) return `/tema/${encodeURIComponent(item.topic.slug)}`;
     if (item.documentBlockId) return `/documento/${encodeURIComponent(item.targetId)}?comentario=${encodeURIComponent(item.sourceId)}#bloque-${encodeURIComponent(item.documentBlockId)}`;
-    const topic = `/tema/${encodeURIComponent(item.topic.slug)}`;
-    if (!item.blockNumber) return `${topic}/titulo${item.kind === "comment" || item.kind === "reply" || item.kind === "replica" || item.kind === "rejection" ? `?comentario=${encodeURIComponent(item.sourceId)}` : ""}#propuesta-${encodeURIComponent(item.targetId)}`;
-    const block = `${topic}/bloque/${encodeURIComponent(item.blockNumber)}`;
-    if (item.kind === "comment" || item.kind === "reply" || item.kind === "replica" || item.kind === "rejection") return `${block}?seccion=comentarios&comentario=${encodeURIComponent(item.sourceId)}`;
+    const commentId = item.kind === "comment" || item.kind === "reply" || item.kind === "replica" || item.kind === "rejection"
+        ? item.sourceId : undefined;
+    if (!item.blockNumber) return topicMetadataUrl(item.topic.slug, item.targetId, commentId);
+    const block = `/tema/${encodeURIComponent(item.topic.slug)}/bloque/${encodeURIComponent(item.blockNumber)}`;
+    if (commentId) return `${block}?seccion=comentarios&comentario=${encodeURIComponent(commentId)}`;
     return `${block}?seccion=historial&edicion=${encodeURIComponent(item.targetId)}`;
 }
 

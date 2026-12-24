@@ -1,5 +1,6 @@
 "use client"
 
+import {voteIndicator} from "@/components/vote-styles";
 import {useTopicRoute} from "@/components/topic-route-provider";
 
 import type {TopicBlock, TopicBlockVersion} from "@cabildo-abierto/api";
@@ -91,7 +92,7 @@ export function TopicBlockHistory({
                         aria-label={version.rejected ? "Edición rechazada" : "Edición aceptada"}
                     >
                         <span
-                            className={cn("size-2 rounded-full", version.rejected ? "bg-red-500/65" : "bg-green-500/65")}/>
+                            className={cn("size-2 rounded-full", version.rejected ? voteIndicator.reject : voteIndicator.accept)}/>
                     </span>
                         <TopicBlockHistoryVersionHeader version={version} selected={selected} voting={voting !== null}
                             pendingVote={voting?.versionId === version.id ? voting.type : null}

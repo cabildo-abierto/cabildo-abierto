@@ -1,5 +1,6 @@
 "use client";
 
+import {voteButton} from "@/components/vote-styles";
 import type {TopicBlockVersion} from "@cabildo-abierto/api";
 import {ChatCircleIcon, CheckIcon, DotsThreeIcon, TrashIcon, XIcon} from "@phosphor-icons/react";
 import {useAuth} from "@/components/auth-provider";
@@ -23,10 +24,8 @@ export function TopicBlockHistoryVersionHeader({version, selected, voting, pendi
 }) {
     const {user} = useAuth();
     const votes = [
-        {type: "accept", label: "aceptación", count: version.acceptCount, Icon: CheckIcon, onVote: onAccept,
-            className: "text-green-600 hover:bg-green-500/10 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300", activeClassName: "bg-green-500/15"},
-        {type: "reject", label: "rechazo", count: version.rejectCount, Icon: XIcon, onVote: onReject,
-            className: "text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300", activeClassName: "bg-red-500/15"},
+        {type: "accept", label: "aceptación", count: version.acceptCount, Icon: CheckIcon, onVote: onAccept},
+        {type: "reject", label: "rechazo", count: version.rejectCount, Icon: XIcon, onVote: onReject},
     ] as const;
 
     return <div className={cn("@container mb-2 min-w-0 space-y-1.5 text-xs text-muted-foreground")}>
@@ -55,11 +54,11 @@ export function TopicBlockHistoryVersionHeader({version, selected, voting, pendi
                     aria-pressed={selected} aria-label={`${selected ? "Dejar de filtrar" : "Ver"} comentarios de esta versión (${version.commentCount})`}
                     onClick={() => onSelect(version)}><ChatCircleIcon className={cn("size-3")}/><span>{version.commentCount}</span></Button>
                 <div className={cn("ml-auto flex shrink-0 items-center gap-1")}>
-                    {votes.map(({type, label, count, Icon, onVote, className, activeClassName}) => {
+                    {votes.map(({type, label, count, Icon, onVote}) => {
                         const active = version.userReaction === type;
                         const action = active ? `Cancelar voto de ${label}` : `Votar ${label}`;
                         return <Button key={type} type="button" variant="ghost" size="sm" disabled={voting || !user || user.id === version.author.id}
-                            className={cn("h-6 gap-1 px-1 tabular-nums disabled:opacity-50", className, active && activeClassName)}
+                            className={cn("h-6 gap-1 px-1 tabular-nums disabled:opacity-50", voteButton[type])}
                             aria-pressed={active} aria-busy={pendingVote === type} aria-label={`${action} (${count})`} title={action}
                             onClick={() => active ? onCancelReaction(version) : onVote(version)}>{pendingVote === type ? <Spinner className={cn("size-3")}/> : <Icon className={cn("size-3")}/>}<span>{count}</span></Button>;
                     })}

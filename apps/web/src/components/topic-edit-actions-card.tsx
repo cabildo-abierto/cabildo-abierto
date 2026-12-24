@@ -41,7 +41,7 @@ export function TopicEditActionsCard({modifiedCount, deletedCount, deletedBlockN
                 <span>{deletedCount} {deletedCount === 1 ? "bloque borrado" : "bloques borrados"}</span>
             </div>}
             {!onlyDeletion && <div>
-                <Input value={message} onChange={event => onMessageChange(event.target.value)} aria-label="Motivo de edición (opcional)" placeholder="Motivo de edición (opcional)" maxLength={500}/>
+                <Input value={message} onChange={event => onMessageChange(event.target.value)} aria-label="Motivo de edición" placeholder="Motivo de edición" maxLength={500}/>
             </div>}
             {error && <p className="text-xs text-destructive">{error}</p>}
             <TopicEditActionButtons confirmCancel={!onlyDeletion} saving={saving} saveDisabled={saveDisabled} onCancel={onCancel} onSave={onSave}/>

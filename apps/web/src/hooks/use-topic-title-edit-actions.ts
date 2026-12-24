@@ -33,6 +33,7 @@ export function useTopicTitleEditActions(edit: TopicTitleEdit) {
                 queryClient.invalidateQueries({queryKey: ["topic-title-edit", edit.topic.id, edit.id]}),
                 queryClient.invalidateQueries({queryKey: ["topic-title-edits", edit.topic.id]}),
                 queryClient.invalidateQueries({queryKey: ["topic", edit.topic.id]}),
+                queryClient.invalidateQueries({queryKey: ["topics"]}),
             ]);
             return true;
         } catch {
