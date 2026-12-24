@@ -118,8 +118,8 @@ export function documentRoutes(ctx: AppContext): express.Router {
     api.post(path, requireSession(ctx), async (req, res) => {
         try {
             const target = await resolveBlock(req);
-            const comment = await mutateDiscussion(ctx.kysely, target, (trx, authorId) => publishDiscussionComment(trx, target, requiredUser(req), authorId, req.body ?? {}));
-            return res.status(201).json({success: true, value: {comment}});
+            const {comment, experience} = await mutateDiscussion(ctx.kysely, target, (trx, authorId) => publishDiscussionComment(trx, target, requiredUser(req), authorId, req.body ?? {}));
+            return res.status(201).json({success: true, value: {comment, experience}});
         } catch (error) { return fail(res, error); }
     });
     api.delete(`${path}/:commentId`, requireSession(ctx), async (req, res) => {

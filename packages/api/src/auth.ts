@@ -1,7 +1,8 @@
 import {z} from 'zod';
+import {badgeSchema} from './categories';
 import {actionErrors, browserSessionSecurity, emptyValueSuccess, jsonBody, sessionSecurity, successResponse, type ApiContract} from './common';
 
-export const publicUserSchema = z.object({id: z.string(), username: z.string()}).meta({id: 'PublicUser'});
+export const publicUserSchema = z.object({id: z.string(), username: z.string(), badge: badgeSchema.nullable().optional()}).meta({id: 'PublicUser'});
 export const registerInputSchema = z.object({username: z.string(), email: z.string(), password: z.string().meta({format: 'password'})});
 export const loginInputSchema = z.object({identifier: z.string(), password: z.string().meta({format: 'password'})});
 export const authOutputSchema = z.object({user: publicUserSchema});

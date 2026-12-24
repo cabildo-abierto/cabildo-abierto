@@ -55,7 +55,7 @@ export function TopicTitleEditActions({edit, pending, pendingVote, onAccept, onR
         <AlertDialog open={dialog !== null} onOpenChange={open => { if (!open && !pending) setDialog(null); }}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>{dialog === "delete" ? "Eliminar propuesta de título" : dialog === "switch" ? "Cambiar a aceptación" : "Cancelar rechazo"}</AlertDialogTitle>
+                    <AlertDialogTitle>{dialog === "delete" ? "Eliminar propuesta de metadatos" : dialog === "switch" ? "Cambiar a aceptación" : "Cancelar rechazo"}</AlertDialogTitle>
                     <AlertDialogDescription>{dialog === "delete"
                         ? "Se va a eliminar la propuesta y su discusión asociada."
                         : "¿Querés borrar también la justificación o conservarla como comentario?"}</AlertDialogDescription>

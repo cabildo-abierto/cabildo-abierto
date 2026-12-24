@@ -5,6 +5,8 @@ import type {AppContext} from "#/setup.js";
 import type {DB} from "#/db/types.js";
 import type {PublicUser} from "@cabildo-abierto/api";
 
+import {publicUsersWithBadges} from "#/services/user-profiles.js";
+
 export const SESSION_COOKIE = "ca_session";
 export const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -84,7 +86,7 @@ export async function getSessionUser(ctx: AppContext, token: string): Promise<Pu
         return null;
     }
 
-    return {id: session.id, username: session.username};
+    return (await publicUsersWithBadges(ctx.kysely, [{id: session.id, username: session.username}]))[0];
 }
 
 export async function revokeSession(ctx: AppContext, token: string): Promise<void> {

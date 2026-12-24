@@ -2,16 +2,14 @@
 
 import {useQuery} from '@tanstack/react-query';
 import type {TopicBlocksOutput} from '@cabildo-abierto/api';
-import {get} from '@/utils/react/fetch';
+import {dataViewRequest} from '@/utils/react/data-view-request';
+import {topicQueryOptions} from '@/utils/react/topic-query';
 
 export function useTopicBlocks(topicId: string, enabled = true) {
     return useQuery({
+        ...topicQueryOptions,
         queryKey: ['topic', topicId, 'blocks'],
         enabled,
-        queryFn: async () => {
-            const result = await get<TopicBlocksOutput>(`/topics/${encodeURIComponent(topicId)}/blocks`);
-            if ('error' in result) throw new Error(result.error);
-            return result.value;
-        },
+        queryFn: ({signal}) => dataViewRequest<TopicBlocksOutput>(`/topics/${encodeURIComponent(topicId)}/blocks`, {signal}),
     });
 }

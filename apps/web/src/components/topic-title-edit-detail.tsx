@@ -23,7 +23,7 @@ export function TopicTitleEditDetail({edit, commentsOpen, onCommentsOpenChange}:
         enabled: commentsOpen,
         queryKey: ["topic-title-edit", edit.topic.id, edit.id, "comments"],
         queryFn: async () => {
-            const result = await get<DiscussionCommentsOutput>(`/topics/${encodeURIComponent(edit.topic.id)}/title-edits/${encodeURIComponent(edit.id)}/comments`);
+            const result = await get<DiscussionCommentsOutput>(`/topics/${encodeURIComponent(edit.topic.id)}/metadata-edits/${encodeURIComponent(edit.id)}/comments`);
             if ("error" in result) throw new Error(result.error);
             return result.value.comments;
         },

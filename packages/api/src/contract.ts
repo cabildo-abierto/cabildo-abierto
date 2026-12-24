@@ -1,64 +1,92 @@
 /**
- * API REST de Cabildo Abierto: 60 operaciones (7 del frontend) y una ruta de documentación.
+ * API REST de Cabildo Abierto: 80 operaciones (7 del frontend) y una ruta de documentación.
  * Rutas relativas a la raíz del backend, sin prefijo /api.
  *
  * /
  * ├── auth
- * │   ├── login [POST] -- frontend
- * │   ├── logout [POST] -- frontend
+ * │   ├── login [POST (frontend)]
+ * │   ├── logout [POST (frontend)]
  * │   ├── me [GET]
- * │   ├── register [POST] -- frontend
- * │   ├── session [GET] -- frontend
- * │   └── tokens [GET, POST] -- frontend
- * │       └── :id [DELETE] -- frontend
+ * │   ├── register [POST (frontend)]
+ * │   ├── session [GET (frontend)]
+ * │   └── tokens [GET (frontend), POST (frontend)]
+ * │       └── :id [DELETE (frontend)]
+ * ├── categories [GET]
  * ├── datasets [GET]
- * │   ├── :topicId/:blockNumber [GET]
+ * │   ├── :topicId
+ * │   │   └── :blockNumber [GET]
  * │   ├── preview [POST]
- * │   ├── upload [POST] -- cuerpo binario
- * │   └── versions/:id [GET]
- * │       ├── metadata [GET]
- * │       ├── table-page [POST]
- * │       └── update [GET]
+ * │   ├── upload [POST]
+ * │   └── versions
+ * │       └── :id [GET]
+ * │           ├── metadata [GET]
+ * │           ├── table-page [POST]
+ * │           └── update [GET]
  * ├── documents [GET]
- * │   ├── files/:id [GET]
+ * │   ├── files
+ * │   │   └── :id [GET]
  * │   ├── import [POST]
- * │   ├── upload [POST] -- cuerpo binario
- * │   └── versions/:id [GET]
- * │       ├── blocks/:blockId/comments [GET, POST]
- * │       │   └── :commentId [DELETE]
- * │       ├── file [GET] -- 302 a URL firmada
- * │       └── preview [POST]
+ * │   ├── upload [POST]
+ * │   └── versions
+ * │       └── :id [GET]
+ * │           ├── blocks
+ * │           │   └── :blockId
+ * │           │       └── comments [GET, POST]
+ * │           │           └── :commentId [DELETE]
+ * │           ├── file [GET]
+ * │           └── preview [POST]
  * ├── images
- * │   ├── files/:fileId [GET]
+ * │   ├── files
+ * │   │   └── :fileId [GET]
+ * │   │       └── content [GET]
  * │   ├── import [POST]
- * │   └── upload [POST] -- cuerpo binario
+ * │   └── upload [POST]
  * ├── lcca
  * │   ├── analyze [POST]
  * │   ├── query [POST]
  * │   └── sources [POST]
  * ├── notifications [GET]
- * │   ├── :id/read [PATCH]
+ * │   ├── :id
+ * │   │   └── read [PATCH]
  * │   ├── count [GET]
  * │   └── read-all [PATCH]
- * ├── openapi.json [GET] -- contrato generado
- * └── topics [GET, POST]
- *     ├── events [GET] -- SSE; mode opcional registra presencia
- *     ├── search [GET]
- *     └── :id [GET]
- *         ├── blocks [GET]
- *         │   └── :blockNumber [GET]
- *         │       ├── comments [GET, POST]
- *         │       │   └── :commentId [DELETE]
- *         │       └── versions [GET]
- *         │           └── :versionId [DELETE]
- *         │               └── reactions [POST, DELETE]
- *         ├── connections/:connectionId/disconnect [POST]
- *         ├── edits [POST]
- *         └── title-edits [GET]
- *             └── :editId [GET, DELETE]
- *                 ├── comments [GET, POST]
- *                 │   └── :commentId [DELETE]
- *                 └── reactions [POST, DELETE]
+ * ├── openapi.json [GET — contrato generado]
+ * ├── topics [POST, GET]
+ * │   ├── :id [GET]
+ * │   │   ├── blocks [GET]
+ * │   │   │   └── :blockNumber [GET]
+ * │   │   │       ├── comments [GET, POST]
+ * │   │   │       │   └── :commentId [DELETE]
+ * │   │   │       └── versions [GET]
+ * │   │   │           └── :versionId [DELETE]
+ * │   │   │               └── reactions [POST, DELETE]
+ * │   │   ├── connections
+ * │   │   │   └── :connectionId
+ * │   │   │       └── disconnect [POST]
+ * │   │   ├── edits [POST]
+ * │   │   ├── invitations [POST]
+ * │   │   │   ├── :invitationId [DELETE]
+ * │   │   │   │   ├── accept [POST]
+ * │   │   │   │   └── decline [POST]
+ * │   │   │   └── candidates [GET]
+ * │   │   ├── members [GET]
+ * │   │   │   └── :userId [PATCH, DELETE]
+ * │   │   ├── metadata-edits [GET]
+ * │   │   │   └── :editId [GET, DELETE]
+ * │   │   │       ├── comments [GET, POST]
+ * │   │   │       │   └── :commentId [DELETE]
+ * │   │   │       └── reactions [POST, DELETE]
+ * │   │   └── title-edits [GET] — compatibilidad; usar metadata-edits
+ * │   │       └── :editId [GET, DELETE]
+ * │   │           ├── comments [GET, POST]
+ * │   │           │   └── :commentId [DELETE]
+ * │   │           └── reactions [POST, DELETE]
+ * │   ├── events [GET] — SSE
+ * │   └── search [GET]
+ * └── users
+ *     ├── :id [GET]
+ *     └── me
+ *         └── badge [PATCH]
  */
 
 /**
@@ -85,19 +113,21 @@
  * Descargas de documentos redirigen a URLs firmadas; imágenes devuelven URL y expiración.
  */
 
+import {categoriesContract} from './categories';
+import {usersContract} from './users';
 import {authContract} from './auth';
 import {notificationsContract} from './notifications';
 import {datasetsContract} from './datasets';
 import {lccaContract} from './lcca';
 import {imagesContract} from './images';
 import {documentsContract} from './documents';
-import {topicsContract} from './topics';
+import {topicsContract, topicMetadataContract} from './topics';
 import type {HttpMethod, OperationContract} from './common';
 
-export const apiContract = {...topicsContract, ...authContract, ...notificationsContract, ...datasetsContract, ...lccaContract, ...imagesContract, ...documentsContract};
+export const apiContract = {...topicsContract, ...topicMetadataContract, ...categoriesContract, ...usersContract, ...authContract, ...notificationsContract, ...datasetsContract, ...lccaContract, ...imagesContract, ...documentsContract};
 
 // Product order for the generated API reference. Operation priorities live in each section's contract.
-export const apiReferenceTags = ['Temas', 'Discusiones', 'Títulos', 'Documentos', 'Datasets', 'Visualizaciones', 'Imágenes', 'Accesos', 'Notificaciones', 'Tiempo real', 'Autenticación'].map(name => ({name}));
+export const apiReferenceTags = ['Temas', 'Discusiones', 'Metadatos', 'Títulos', 'Documentos', 'Datasets', 'Visualizaciones', 'Imágenes', 'Categorías', 'Usuarios', 'Accesos', 'Notificaciones', 'Tiempo real', 'Autenticación'].map(name => ({name}));
 
 type Contract = typeof apiContract;
 export type ApiPath<Method extends HttpMethod> = {

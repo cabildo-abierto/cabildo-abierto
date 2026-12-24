@@ -1,3 +1,5 @@
+import {replaceTopicCategories, topicCategoryIds} from './categories.js';
+import {selectedUserBadges} from './user-profiles.js';
 import {sql, type Kysely, type Transaction} from "kysely";
 import {canonicalizeTopicId} from "#/topics/canonicalize-topic-id.js";
 import type {TopicTitleEdit} from "@cabildo-abierto/api";
@@ -34,9 +36,10 @@ export async function initialTitleEdit(database: Database, topicId: string): Pro
 export async function convergeTopicName(database: Transaction<DB>, topicId: string) {
     const editId = await currentTopicTitleEdit(database, topicId);
     if (!editId) throw new Error("Topic has no accepted title edit");
-    const edit = await database.selectFrom("edit").select("title").where("id", "=", editId).executeTakeFirstOrThrow();
+    const edit = await database.selectFrom("edit").select(["title", "category_ids"]).where("id", "=", editId).executeTakeFirstOrThrow();
     await database.updateTable("topic").set({title: edit.title!, slug: sql<string>`CASE WHEN visibility = 'private' THEN ${canonicalizeTopicId(edit.title!)} || '-' || id ELSE ${canonicalizeTopicId(edit.title!)} END`})
         .where("id", "=", topicId).execute();
+    await replaceTopicCategories(database, topicId, edit.category_ids ?? []);
 }
 
 export async function topicTitleEditViews(database: Database, ids: string[], userId?: string): Promise<TopicTitleEdit[]> {
@@ -45,7 +48,7 @@ export async function topicTitleEditViews(database: Database, ids: string[], use
         .innerJoin("record", "record.id", "edit.id")
         .innerJoin("user", "user.id", "record.author_id")
         .innerJoin("topic", "topic.id", "edit.topic_id")
-        .select(["edit.id", "edit.topic_id", "edit.title", "edit.message", "record.created_at", "record.deleted",
+        .select(["edit.id", "edit.category_ids", "edit.topic_id", "edit.title", "edit.message", "record.created_at", "record.deleted",
             "user.id as authorId", "user.username", "topic.title as topicTitle", "topic.slug as topicSlug", "topic.visibility",
             sql<number>`(SELECT count(*)::int FROM reaction WHERE subject_id = edit.id AND type = 'accept')`.as("acceptCount"),
             sql<number>`(SELECT count(*)::int FROM comment
@@ -61,13 +64,15 @@ export async function topicTitleEditViews(database: Database, ids: string[], use
         [topicId, await currentTopicTitleEdit(database, topicId)] as const)));
     const initial = new Map(await Promise.all([...current.keys()].map(async topicId =>
         [topicId, await initialTitleEdit(database, topicId)] as const)));
+    const badges = await selectedUserBadges(database, rows.map(row => row.authorId));
+    const areas = new Map(await Promise.all([...current.keys()].map(async topicId => [topicId, await topicCategoryIds(database, topicId)] as const)));
     const byId = new Map(rows.map(row => [row.id, row]));
     return ids.map(id => {
         const row = byId.get(id)!;
         return {
-            id: row.id, topic: {id: row.topic_id, title: row.topicTitle, slug: row.topicSlug},
-            title: row.title!, slug: row.visibility === 'private' ? `${canonicalizeTopicId(row.title!)}-${row.topic_id}` : canonicalizeTopicId(row.title!), message: row.message, initial: initial.get(row.topic_id) === id,
-            createdAt: row.created_at.toISOString(), author: {id: row.authorId, username: row.username},
+            id: row.id, topic: {id: row.topic_id, title: row.topicTitle, slug: row.topicSlug, categoryIds: areas.get(row.topic_id) ?? []},
+            categoryIds: row.category_ids ?? [], title: row.title!, slug: row.visibility === 'private' ? `${canonicalizeTopicId(row.title!)}-${row.topic_id}` : canonicalizeTopicId(row.title!), message: row.message, initial: initial.get(row.topic_id) === id,
+            createdAt: row.created_at.toISOString(), author: {id: row.authorId, username: row.username, badge: badges.get(row.authorId) ?? null},
             status: row.deleted ? "deleted" : rejects.get(id) ? "rejected" : current.get(row.topic_id) === id ? "current" : "accepted",
             acceptCount: row.acceptCount, rejectCount: visible.unreplicated.get(id) ?? 0,
             replicatedRejectCount: visible.replicated.get(id) ?? 0,

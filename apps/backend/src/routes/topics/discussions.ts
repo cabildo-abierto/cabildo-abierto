@@ -39,9 +39,9 @@ export function discussionRoutes(ctx: AppContext): express.Router {
         if (!version) throw new TopicActionError(404, "No encontramos esa versión del bloque.");
         return {id: version.id, rootId: version.edit_id, topicId: version.topic_id, blockNumber: version.block_number, kind};
     };
-    for (const kind of ["edit", "title"] as const) {
-        const base = kind === "edit" ? blockPath : titlePath;
-        const reactionsPath = kind === "edit" ? `${blockPath}/versions/:versionId/reactions` as const : `${titlePath}/reactions` as const;
+    for (const [kind, metadataPath] of [['edit', blockPath], ['title', titlePath], ['title', '/topics/:id/metadata-edits/:editId']] as const) {
+        const base = metadataPath;
+        const reactionsPath = kind === "edit" ? `${blockPath}/versions/:versionId/reactions` as const : `${metadataPath}/reactions` as const;
         const notify = (target: DiscussionTarget, source: "vote" | "comment") => notifyTopicChanged(ctx.kysely, target.topicId, kind === "title" ? "title" : source, ctx.logger);
         api.get(`${base}/comments`, async (req, res) => {
             try {
@@ -64,10 +64,10 @@ export function discussionRoutes(ctx: AppContext): express.Router {
         api.post(`${base}/comments`, requireSession(ctx), async (req, res) => {
             try {
                 const target = await resolve(req, kind);
-                const comment = await mutateDiscussion(ctx.kysely, target, (trx, author) => publishDiscussionComment(trx, target, requiredUser(req), author, req.body ?? {}));
+                const {comment, experience} = await mutateDiscussion(ctx.kysely, target, (trx, author) => publishDiscussionComment(trx, target, requiredUser(req), author, req.body ?? {}));
                 await notify(target, req.body?.reject || req.body?.replica ? "vote" : "comment");
                 const titleComment = discussionCommentSchema.parse(comment);
-                return res.status(201).json({success: true, value: {comment: kind === "title" ? titleComment : comment}});
+                return res.status(201).json({success: true, value: {comment: kind === "title" ? titleComment : comment, experience}});
             } catch (error) { return fail(res, error); }
         });
         api.delete(`${base}/comments/:commentId`, requireSession(ctx), async (req, res) => {

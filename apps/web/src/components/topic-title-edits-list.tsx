@@ -17,7 +17,7 @@ export function TopicTitleEditsList({topicId}: {topicId: string}) {
         queryFn: async ({pageParam}) => {
             const params = new URLSearchParams();
             if (pageParam) params.set("cursor", pageParam);
-            const result = await get<TopicTitleEditsOutput>(`/topics/${encodeURIComponent(topicId)}/title-edits?${params}`);
+            const result = await get<TopicTitleEditsOutput>(`/topics/${encodeURIComponent(topicId)}/metadata-edits?${params}`);
             if ("error" in result) throw new Error(result.error);
             return result.value;
         },
@@ -43,9 +43,9 @@ export function TopicTitleEditsList({topicId}: {topicId: string}) {
         }
     }, [targetId, targetLoaded, query.hasNextPage, query.isFetching, query.isError, query.fetchNextPage]);
     return <div className="space-y-6">
-        {query.isPending && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner/>Cargando títulos…</p>}
+        {query.isPending && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner/>Cargando metadatos…</p>}
         {query.error && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
-        {!query.isPending && !query.error && !edits.length && <p className="text-sm text-muted-foreground">Todavía no hay títulos propuestos para este tema.</p>}
+        {!query.isPending && !query.error && !edits.length && <p className="text-sm text-muted-foreground">Todavía no hay propuestas de metadatos para este tema.</p>}
         <ol className="relative space-y-6 pl-6 before:absolute before:top-2 before:bottom-2 before:left-[7px] before:w-0.5 before:rounded-full before:bg-border">
             {edits.map(edit => <TopicTitleEditListItem key={edit.id} edit={edit}
                 commentsOpen={openDiscussions.includes(`propuesta-${edit.id}`)}

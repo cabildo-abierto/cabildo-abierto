@@ -1,3 +1,6 @@
+import {awardActivity} from '#/services/gamification/awards.js';
+import {validateAreaIds, replaceTopicCategories} from '#/services/categories.js';
+import {selectedUserBadges} from '#/services/user-profiles.js';
 import {requireTopicAccess, requireTopicSource} from '#/services/topic-access.js';
 import {resolveTopic} from '#/services/resolve-topic.js';
 import {createApiRouter} from '../../openapi/router.js';
@@ -169,6 +172,7 @@ export const topicContentRoutes = (ctx: AppContext): Router => {
             const activeRejections = activeRejectCounts(rejectionTree);
             const visibleRejects = visibleRejectCounts(rejectionTree);
             const currentIndex = versions.findIndex(version => (activeRejections.get(version.editId) ?? 0) === 0);
+            const badges = await selectedUserBadges(ctx.kysely, versions.map(version => version.authorId));
             const value: TopicBlockVersionsOutput = {
                 versions: versions.map((version, index) => ({
                     id: version.id,
@@ -186,7 +190,7 @@ export const topicContentRoutes = (ctx: AppContext): Router => {
                     replicatedRejectCount: visibleRejects.replicated.get(version.editId) ?? 0,
                     userReaction: version.userReaction === "accept" || version.userReaction === "reject" ? version.userReaction : null,
                     createdAt: version.createdAt.toISOString(),
-                    author: {id: version.authorId, username: version.authorUsername},
+                    author: {id: version.authorId, username: version.authorUsername, badge: badges.get(version.authorId) ?? null},
                     commentCount: Number(version.commentCount),
                 })),
             };
@@ -201,8 +205,8 @@ export const topicContentRoutes = (ctx: AppContext): Router => {
         const user = requiredUser(req);
         try {
             await ctx.kysely.transaction().execute(async trx => {
-                await requireTopicAccess(trx, String(req.params.id));
                 await lockSearchTopic(trx, String(req.params.id));
+                await requireTopicAccess(trx, String(req.params.id));
                 await sql`select pg_advisory_xact_lock(hashtext(${`${req.params.id}:edit`}))`.execute(trx);
                 const version = await trx.selectFrom("block_version")
                     .innerJoin("edit", "edit.id", "block_version.edit_id")
@@ -273,8 +277,8 @@ export const topicContentRoutes = (ctx: AppContext): Router => {
                 }
             }
             const blocks = await ctx.kysely.transaction().execute(async trx => {
-                await requireTopicAccess(trx, topicId);
                 await lockSearchTopic(trx, topicId);
+                await requireTopicAccess(trx, topicId);
                 await sql`select pg_advisory_xact_lock(hashtext(${`${topicId}:edit`}))`.execute(trx);
                 for (const [content,sources] of dependencies) {
                     const {analysis} = await resolveSources(trx,{sources,basicView: null});
@@ -454,7 +458,21 @@ export const topicContentRoutes = (ctx: AppContext): Router => {
                 if (datasets.length) await trx.insertInto("dataset").values(datasets).execute();
                 if (documents.length) await trx.insertInto("document").values(documents).execute();
                 await synchronizeTopicSearch(trx, topicId);
-                return topicBlocks(trx, topicId);
+                const noteIds = resolvedBlocks.filter(block => !block.deleted).flatMap(block => blockRichTextContents(block).flatMap(content => {
+                    const rich = parseRichTextContent(content);
+                    return (rich ? richTextInlineNodes(rich.doc) : []).flatMap(node => node.type === 'footnote' ? [node.attrs.id] : []);
+                }));
+                const dataBlocks = resolvedBlocks.filter(block => !block.deleted && (
+                    newNumbers.has(block.blockNumber!) || currentByNumber.get(block.blockNumber!)?.content !== block.content
+                ));
+                const dataPoints = dataBlocks.some(block => block.typeId === 'dataset' || block.typeId === 'visualizacion') ? 3
+                    : dataBlocks.some(block => blockRichTextContents(block).some(content => {
+                        const richText = parseRichTextContent(content);
+                        return richText && richTextInlineNodes(richText.doc).some(node => node.type === 'lcca_value');
+                    })) ? 1 : 0;
+                const experience = await awardActivity(trx, {sourceRecordId: editId, topicId, actorId: user.id, kind: 'edit',
+                    data: {message, blocks: resolvedBlocks}, dataPoints, documents: newBlocks.filter(block => block.typeId === 'documento' && !block.deleted).map(block => block.blockNumber!), footnotes: noteIds});
+                return {...await topicBlocks(trx, topicId), experience};
             });
             await notifyTopicChanged(ctx.kysely, topicId, "edit", ctx.logger);
             const value: SaveTopicEditOutput = blocks;
@@ -484,19 +502,22 @@ export const topicContentRoutes = (ctx: AppContext): Router => {
         try {
             const topic = await ctx.kysely.transaction().execute(async trx => {
                 await lockSearchTopic(trx, id);
-                const topic = await trx.insertInto("topic").values({id, title, slug: input.visibility === 'private' ? `${baseId}-${id}` : id, visibility: input.visibility})
+                const categoryIds = await validateAreaIds(trx, input.categoryIds ?? []);
+                const topic = await trx.insertInto("topic").values({id, title, creator_id: requiredUser(req).id, slug: input.visibility === 'private' ? `${baseId}-${id}` : id, visibility: input.visibility})
                     .returning(["id", "title", "slug", "visibility"]).executeTakeFirstOrThrow();
+                await replaceTopicCategories(trx, id, categoryIds);
                 if (input.visibility === 'private') await trx.insertInto('topic_member').values({topic_id: id, user_id: requiredUser(req).id, role: 'admin'}).execute();
                 const editId = randomUUID();
                 await trx.insertInto("record").values({id: editId, type_id: "edit", author_id: requiredUser(req).id}).execute();
-                await trx.insertInto("edit").values({id: editId, topic_id: id, title, message: null}).execute();
+                await trx.insertInto("edit").values({id: editId, topic_id: id, title, message: null, category_ids: JSON.stringify(categoryIds)}).execute();
                 await trx.insertInto("topic_redirect").values({slug: topic.slug, topic_id: id, edit_id: editId}).execute();
                 await synchronizeTopicSearch(trx, id);
-                return topic;
+                return {...topic, categoryIds};
             });
             const value: CreateTopicOutput = {topic};
             return res.status(201).json({success: true, value});
         } catch (error) {
+            if (error instanceof TopicActionError) return res.status(error.status).json({success: false, error: error.message});
             if (databaseCode(error) === "23505") {
                 return res.status(409).json({success: false, error: "Ya existe un tema con ese identificador."});
             }

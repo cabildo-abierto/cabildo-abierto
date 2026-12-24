@@ -4,6 +4,7 @@ import {type FormEvent, useEffect, useState} from "react";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {useRouter} from "next/navigation";
 import type {CreateTopicInput, CreateTopicOutput} from "@cabildo-abierto/api";
+import {TopicAreaSelector} from "@/components/topic-area-selector";
 import {TopicPrivacyField} from '@/components/topic-privacy-field';
 import {Button} from "@/components/ui/button";
 import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/components/ui/card";
@@ -28,6 +29,7 @@ export default function NewTopicPage() {
         setPrivateKey(Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join(''));
     }, []);
     const [isPrivate, setPrivate] = useState(false);
+    const [categoryIds, setCategoryIds] = useState<string[]>([]);
     const [title, setTitle] = useState("");
     const [error, setError] = useState<string | null>(null);
     const createTopicMutation = useMutation({
@@ -45,7 +47,7 @@ export default function NewTopicPage() {
         event.preventDefault();
         setError(null);
         try {
-            const topic = await createTopicMutation.mutateAsync({title, visibility: isPrivate ? 'private' : 'public', ...(isPrivate ? {privateKey} : {})});
+            const topic = await createTopicMutation.mutateAsync({title, categoryIds, visibility: isPrivate ? 'private' : 'public', ...(isPrivate ? {privateKey} : {})});
             router.push(`/tema/${encodeURIComponent(topic.slug)}`);
         } catch (mutationError) {
             setError(mutationError instanceof Error ? mutationError.message : "No pudimos crear el tema.");
@@ -72,7 +74,9 @@ export default function NewTopicPage() {
                                 El URL del tema va a ser <code className="text-foreground">/tema/{topicSlug}</code>.
                             </FieldDescription>}
                         </Field>
-                        <TopicPrivacyField value={isPrivate} onChange={setPrivate}/>
+                        <TopicAreaSelector value={categoryIds} onChange={setCategoryIds} disabled={createTopicMutation.isPending}>
+                            <TopicPrivacyField value={isPrivate} onChange={setPrivate}/>
+                        </TopicAreaSelector>
                         {error && <FieldError>{error}</FieldError>}
                     </FieldGroup>
                 </CardContent>

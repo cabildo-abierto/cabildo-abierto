@@ -218,4 +218,21 @@
     to { transform: translateY(0); }
 }
 
+@keyframes experience-particle {
+    0% { opacity: 0; transform: translate(0, 5px) scale(.4); }
+    25% { opacity: .9; }
+    100% { opacity: 0; transform: translate(var(--particle-x), var(--particle-y, -20px)) scale(0); }
+}
+.experience-particle { opacity: 0; animation: experience-particle 1.1s ease-out var(--particle-delay) both; }
+@media (prefers-reduced-motion: reduce) {
+    .experience-particle { display: none; }
+}
 
+@keyframes badge-award-reveal {
+    from { opacity: 0; transform: translateY(10px) scale(.94); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.badge-award-reveal { animation: badge-award-reveal .5s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+    .badge-award-reveal { animation: none; }
+}

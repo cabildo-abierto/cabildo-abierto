@@ -1,3 +1,5 @@
+import {categoryRoutes} from './category-routes.js';
+import {userRoutes} from './user-routes.js';
 import {withSession, currentUser} from '#/auth/middleware.js';
 import {topicAccessContext, requireTopicAccess} from '#/services/topic-access.js';
 import {TopicActionError} from '#/services/topic-title-edits.js';
@@ -34,6 +36,8 @@ export const createRouter = (ctx: AppContext): Router => {
             next(error);
         }
     });
+    router.use(categoryRoutes(ctx));
+    router.use(userRoutes(ctx));
     router.use(authRoutes(ctx))
     router.use(imageRoutes(ctx))
     router.use(documentRoutes(ctx))

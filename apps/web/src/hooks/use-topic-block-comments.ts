@@ -26,10 +26,10 @@ export function useTopicBlockComments(topicId: string, blockNumber: string, enab
                 `/topics/${encodeURIComponent(topicId)}/blocks/${encodeURIComponent(blockNumber)}/comments`, input,
             );
             if ("error" in result) throw new Error(result.error);
-            return result.value.comment;
+            return result.value;
         },
-        onSuccess: (comment, input) => {
-            toast({title: input.reject || input.replica ? "Se registró el voto" : "Se publicó el comentario"});
+        onSuccess: ({comment, experience}, input) => {
+            toast({title: input.reject || input.replica ? "Se registró el voto" : "Se publicó el comentario", experience});
             queryClient.setQueryData<BlockComment[]>(commentsKey, current => {
                 const next = (current ?? []).map(existing => existing.id === input.replyToId
                     ? {...existing, directReplyCount: existing.directReplyCount + 1}

@@ -6,7 +6,7 @@ import {useAuth} from "@/components/auth-provider";
 import {Button} from "@/components/ui/button";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu";
 import {formatRelativeDate, formatTopicBlockDate} from "@/components/topic-block-date";
-import {topicAuthorName} from "@/components/topic-author-name";
+import {UserIdentity} from "@/components/user-identity";
 import {cn} from "@/lib/utils";
 import {Spinner} from "@/components/ui/spinner";
 
@@ -22,7 +22,6 @@ export function TopicBlockHistoryVersionHeader({version, selected, voting, pendi
     onDelete: (version: TopicBlockVersion) => void;
 }) {
     const {user} = useAuth();
-    const author = topicAuthorName(version.author, user?.id);
     const votes = [
         {type: "accept", label: "aceptación", count: version.acceptCount, Icon: CheckIcon, onVote: onAccept,
             className: "text-green-600 hover:bg-green-500/10 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300", activeClassName: "bg-green-500/15"},
@@ -35,7 +34,7 @@ export function TopicBlockHistoryVersionHeader({version, selected, voting, pendi
             <div className={cn("flex min-w-0 items-start gap-1")}>
                 <div className={cn("flex min-w-0 flex-1 flex-col items-start gap-1")}>
                     <div className={cn("flex min-w-0 max-w-full items-center gap-1")}>
-                        <span title={author} className={cn("min-w-0 truncate font-medium")}>{author}</span>
+                        <UserIdentity user={version.author} currentUserId={user?.id}/>
                         <span aria-hidden="true" className={cn("shrink-0")}>·</span>
                         <time dateTime={version.createdAt} title={formatTopicBlockDate(version.createdAt)}
                             className={cn("shrink-0 whitespace-nowrap tabular-nums")}>{formatRelativeDate(version.createdAt)}</time>

@@ -35,7 +35,7 @@ async function run() {
         const topicId = canonicalizeTopicId(title);
         const blockNumber = "p-1";
         const result = await database.transaction().execute(async trx => {
-            await trx.insertInto("topic").values({id: topicId, title, slug: topicId}).execute();
+            await trx.insertInto("topic").values({id: topicId, title, slug: topicId, creator_id: prueba02.id}).execute();
             const titleEditId = randomUUID();
             await trx.insertInto("record").values({id: titleEditId, type_id: "edit", author_id: prueba02.id}).execute();
             await trx.insertInto("edit").values({id: titleEditId, topic_id: topicId, title, message: null}).execute();
@@ -60,7 +60,7 @@ async function run() {
 
             await publishDiscussionComment(trx, initialTarget, prueba03, prueba02.id,
                 {content: "Comentario de prueba03 sobre tu edición."});
-            const ownComment = await publishDiscussionComment(trx, initialTarget, prueba02, prueba02.id,
+            const {comment: ownComment} = await publishDiscussionComment(trx, initialTarget, prueba02, prueba02.id,
                 {content: "Comentario de prueba02 para recibir una respuesta."});
             await publishDiscussionComment(trx, initialTarget, prueba03, prueba02.id,
                 {content: "Respuesta de prueba03 a tu comentario.", replyToId: ownComment.id});
@@ -76,11 +76,11 @@ async function run() {
                 previousBlocks: [{id: initialVersionId, blockNumber}]});
 
             const nextTarget: DiscussionTarget = {id: nextVersionId, rootId: nextEditId, topicId, blockNumber, kind: "edit"};
-            const rejection = await publishDiscussionComment(trx, nextTarget, prueba02, prueba03.id,
+            const {comment: rejection} = await publishDiscussionComment(trx, nextTarget, prueba02, prueba03.id,
                 {content: "Voto de rechazo de prueba02 para mostrar una réplica.", reject: true});
-            const firstReplica = await publishDiscussionComment(trx, nextTarget, prueba03, prueba03.id,
+            const {comment: firstReplica} = await publishDiscussionComment(trx, nextTarget, prueba03, prueba03.id,
                 {content: "Réplica de prueba03 a tu voto de rechazo.", replyToId: rejection.id, replica: true});
-            const secondReplica = await publishDiscussionComment(trx, nextTarget, prueba02, prueba03.id,
+            const {comment: secondReplica} = await publishDiscussionComment(trx, nextTarget, prueba02, prueba03.id,
                 {content: "Réplica de prueba02 a la primera réplica.", replyToId: firstReplica.id, replica: true});
             await publishDiscussionComment(trx, nextTarget, prueba03, prueba03.id,
                 {content: "Réplica de prueba03 a tu réplica.", replyToId: secondReplica.id, replica: true});

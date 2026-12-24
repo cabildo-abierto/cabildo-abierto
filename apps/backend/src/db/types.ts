@@ -7,6 +7,15 @@ type Generated<T> = T extends ColumnType<infer Select, infer Insert, infer Updat
 type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export type DB = {
+    category: {id: string; name: string; kind: 'area' | 'activity'; position: number};
+    category_level: {category_id: string; level: number; points: number; name: string};
+    topic_category: {topic_id: string; category_id: string};
+    gamification_settings: {singleton: boolean; activated_at: Timestamp};
+    gamification_identity: {kind: 'participant' | 'document' | 'footnote'; identity_key: string};
+    gamification_event: {id: string; actor_id: string; topic_id: string; kind: string; occurred_at: Timestamp;
+        recorded_at: Generated<Timestamp>; rule_version: Generated<number>; snapshot: ColumnType<Record<string, unknown>, string, never>};
+    gamification_award: {event_id: string; user_id: string; category_id: string; rule: string; points: number};
+    user_category_points: {user_id: string; category_id: string; points: ColumnType<string, number, string>};
     api_rate_limit: {
         policy: string;
         client_key: string;
@@ -59,6 +68,8 @@ export type DB = {
         file_name: string;
     };
     user: {
+        created_at: ColumnType<Date | null, Date | string | undefined, Date | string>;
+        badge_category_id: Generated<string | null>;
         id: Generated<string>;
         username: string;
         email: string;
@@ -96,6 +107,7 @@ export type DB = {
         resolved_at: Timestamp | null;
     };
     topic: {
+        creator_id: string;
         visibility: Generated<'public' | 'private'>;
         id: string;
         title: string;
@@ -134,6 +146,7 @@ export type DB = {
         deleted: Generated<boolean>;
     };
     edit: {
+        category_ids: ColumnType<string[] | null, string | undefined, string>;
         title: Generated<string | null>;
         id: string;
         topic_id: string;

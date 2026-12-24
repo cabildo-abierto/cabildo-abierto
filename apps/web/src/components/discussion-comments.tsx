@@ -16,6 +16,7 @@ import {formatRelativeDate, formatTopicBlockDate} from "@/components/topic-block
 import {Spinner} from "@/components/ui/spinner";
 import {CommentComposer} from "@/components/comment-composer";
 import {cn} from "@/lib/utils";
+import {UserIdentity} from "@/components/user-identity";
 import {topicAuthorName} from "@/components/topic-author-name";
 import {
     AlertDialog,
@@ -102,7 +103,7 @@ export function DiscussionComments({comments, loading, error, filteredVersion, p
             {comment.content}
         </p>}
         {!comment.deleted && <div className="flex pl-1 items-center gap-2 text-xs text-muted-foreground pr-1 pb-1">
-            <span className="font-medium text-muted-foreground">{topicAuthorName(comment.author, user?.id)}</span>
+            <UserIdentity user={comment.author} currentUserId={user?.id}/>
             <time dateTime={comment.createdAt} title={formatTopicBlockDate(comment.createdAt)}>{formatRelativeDate(comment.createdAt)}</time>
             {!readOnly && user && <Button type="button" variant="ghost" size="sm" className="px-1 gap-0.5 text-muted-foreground"
                                           onClick={() => { setActiveReplicaId(null); setActiveReplyId(activeReplyId === comment.id ? null : comment.id); }}

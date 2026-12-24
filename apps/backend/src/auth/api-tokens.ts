@@ -1,3 +1,4 @@
+import {publicUsersWithBadges} from '#/services/user-profiles.js';
 import {randomBytes, randomUUID} from 'node:crypto';
 import type {ApiToken, CreateApiTokenInput, PublicUser} from '@cabildo-abierto/api';
 import type {Selectable, Kysely} from 'kysely';
@@ -34,5 +35,5 @@ export async function revokeApiToken(database: Kysely<DB>, userId: string, id: s
 export async function getApiTokenUser(database: Kysely<DB>, token: string): Promise<PublicUser | null> {
     const user = await database.selectFrom('api_token').innerJoin('user', 'user.id', 'api_token.user_id').select(['user.id', 'user.username'])
         .where('api_token.token_hash', '=', hashToken(token)).where('api_token.expires_at', '>', new Date()).executeTakeFirst();
-    return user ?? null;
+    return user ? (await publicUsersWithBadges(database, [user]))[0] : null;
 }

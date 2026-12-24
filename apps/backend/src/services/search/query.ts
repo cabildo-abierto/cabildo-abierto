@@ -1,3 +1,4 @@
+import {selectedUserBadges} from '../user-profiles.js';
 import {visibleTopic} from '../topic-access.js';
 import {randomUUID} from 'node:crypto';
 import {searchQueries, searchMatches} from './matching.js';
@@ -101,8 +102,9 @@ export async function searchTopics(database: Kysely<DB>, options: TopicSearchOpt
             coalesce((SELECT json_agg(result ORDER BY topic_title DESC, title_match DESC, match_count DESC, rank DESC, topic_id ASC) FROM results), '[]'::json) AS results
     `.execute(database);
     const row = output.rows[0];
+    const badges = await selectedUserBadges(database, row.results.flatMap(row => row.comment ? [row.comment.author.id] : []));
     const results = row.results.map(({headline, topic, matchCount, ...match}) => ({
-        topic, matchCount, matches: [{...match, snippet: parseSearchHeadline(headline, start, end)}],
+        topic, matchCount, matches: [{...match, comment: match.comment ? {...match.comment, author: {...match.comment.author, badge: badges.get(match.comment.author.id) ?? null}} : null, snippet: parseSearchHeadline(headline, start, end)}],
     }));
     return {...row, limit: options.limit, offset: options.offset, results: await withTopicConnectionCounts(database, results)};
 }

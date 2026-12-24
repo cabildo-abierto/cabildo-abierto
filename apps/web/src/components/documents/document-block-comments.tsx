@@ -2,7 +2,7 @@
 
 import {useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
-import type {DiscussionCommentsOutput} from "@cabildo-abierto/api";
+import type {DiscussionCommentsOutput, CreateDiscussionCommentInput, CreateBlockCommentOutput} from "@cabildo-abierto/api";
 import {DiscussionComments} from "@/components/discussion-comments";
 import {get, post, del} from "@/utils/react/fetch";
 import {useToast} from "@/components/ui/toast";
@@ -29,10 +29,10 @@ export function DocumentBlockComments({documentId, blockId, versionId}: {documen
         onShowAll={() => {}} onCancelRejection={() => {}}
         onPublish={async (content, replyToId) => {
             setError(null);
-            const result = await post(path, {content, replyToId});
+            const result = await post<CreateDiscussionCommentInput, CreateBlockCommentOutput>(path, {content, replyToId});
             if ("error" in result) { setError(result.error); return false; }
+            toast({title: "Se publicó el comentario", experience: result.value.experience});
             await refresh();
-            toast({title: "Se publicó el comentario"});
             return true;
         }}
         onDelete={async commentId => {

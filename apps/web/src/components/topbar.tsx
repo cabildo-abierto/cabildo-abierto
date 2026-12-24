@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link";
+import {userProfileUrl} from "@/lib/user-profile-url";
 import {usePathname} from "next/navigation";
 import {HouseIcon, SignOutIcon, UserCircleIcon} from "@phosphor-icons/react";
 import {cn} from '@/lib/utils';
@@ -18,6 +19,8 @@ import {ThemePicker} from "@/components/theme-picker";
 import {useAuth} from "@/components/auth-provider";
 import {NewTopicButton} from "@/components/new-topic-button";
 import {NotificationBell} from "@/components/notification-bell";
+
+import {UserIdentity} from "@/components/user-identity";
 
 export function Topbar() {
     const {user, logout} = useAuth();
@@ -42,10 +45,13 @@ export function Topbar() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-max min-w-32">
                         <DropdownMenuGroup>
-                            <DropdownMenuLabel>{user.username}</DropdownMenuLabel>
+                            <DropdownMenuLabel><UserIdentity user={user}/></DropdownMenuLabel>
                         </DropdownMenuGroup>
                         <DropdownMenuSeparator/>
                         <DropdownMenuGroup>
+                            <DropdownMenuItem render={<Link href={userProfileUrl(user.username)}/>}>
+                                <UserCircleIcon/>Mi perfil
+                            </DropdownMenuItem>
                             <DropdownMenuItem className="whitespace-nowrap" onClick={() => void logout()}>
                                 <SignOutIcon/>
                                 Cerrar sesión

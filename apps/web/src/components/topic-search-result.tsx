@@ -4,7 +4,7 @@ import type {TopicListResult} from "@cabildo-abierto/api";
 import {Card, CardContent} from "@/components/ui/card";
 import {SearchSnippet} from '@/components/search/search-snippet';
 import {cn} from '@/lib/utils';
-import {topicAuthorName} from '@/components/topic-author-name';
+import {UserIdentity} from '@/components/user-identity';
 import {formatRelativeDate, formatTopicBlockDate} from '@/components/topic-block-date';
 import {TopicConnectionSummary} from './topic-connection-summary';
 
@@ -12,10 +12,10 @@ export function TopicSearchResult({result: {topic, matches, connections}}: {resu
     const result = matches[0];
     const ResultIcon = result?.kind === 'comment' ? ChatCircleIcon : result?.blockType === 'dataset' ? DatabaseIcon : result?.blockType === 'tabla' ? TableIcon : FileTextIcon;
     const resultType = result?.kind === 'comment' ? 'Comentario' : result?.blockType === 'dataset' ? 'Conjunto de datos' : 'Documento';
-    return <Link href={`/tema/${encodeURIComponent(topic.slug)}`} className={cn("block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
-        <Card className={cn("py-0 transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-muted/50 hover:shadow-sm active:translate-y-0 motion-reduce:transition-none")}>
+    return <div className={cn("block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
+        <Card className={cn("relative py-0 transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-muted/50 hover:shadow-sm active:translate-y-0 motion-reduce:transition-none")}>
             <CardContent className={cn("flex flex-col gap-2 px-4 py-4")}>
-                <span className={cn("font-medium")}>{topic.title}{topic.visibility === 'private' && <LockSimpleIcon aria-label="Tema privado" className={cn('ml-2 inline-block size-3.5 text-muted-foreground')}/>}</span>
+                <Link href={`/tema/${encodeURIComponent(topic.slug)}`} className={cn("font-medium after:absolute after:inset-0 after:rounded-xl")}>{topic.title}{topic.visibility === 'private' && <LockSimpleIcon aria-label="Tema privado" className={cn('ml-2 inline-block size-3.5 text-muted-foreground')}/>}</Link>
                 <TopicConnectionSummary connections={connections} hideZero/>
                 {result && result.kind !== 'topic_title' && <>
                     {(result.attachmentTitle || result.kind === 'comment') && <span className={cn('flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground')}>
@@ -24,7 +24,7 @@ export function TopicSearchResult({result: {topic, matches, connections}}: {resu
                         {result.attachmentTitle && <span>{result.attachmentTitle}</span>}
                     </span>}
                     {result.kind === 'comment' && result.comment && <span className={cn('flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground')}>
-                        <span className={cn('font-medium')}>{topicAuthorName(result.comment.author)}</span>
+                        <UserIdentity user={result.comment.author}/>
                         <time dateTime={result.comment.createdAt} title={formatTopicBlockDate(result.comment.createdAt)}>{formatRelativeDate(result.comment.createdAt)}</time>
                     </span>}
                     <SearchSnippet snippet={result.snippet}/>
@@ -32,5 +32,5 @@ export function TopicSearchResult({result: {topic, matches, connections}}: {resu
                 </>}
             </CardContent>
         </Card>
-    </Link>;
+    </div>;
 }

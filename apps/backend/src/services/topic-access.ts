@@ -1,3 +1,4 @@
+import {topicCategoryIds} from './categories.js';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {sql, type Kysely, type Transaction} from 'kysely';
 import type {DB} from '#/db/types.js';
@@ -14,7 +15,7 @@ export function visibleTopic(topicId = sql.ref('topic.id')) {
 }
 export async function requireTopicAccess(database: Database, reference: string, admin = false) {
     const userId = topicAccessContext.getStore()?.userId ?? null;
-    let query = database.selectFrom('topic').selectAll()
+    let query = database.selectFrom('topic').select(['id', 'title', 'slug', 'visibility'])
         .where(eb => eb.or([eb('topic.id', '=', reference), eb.exists(eb.selectFrom('topic_redirect')
             .select('slug').whereRef('topic_redirect.topic_id', '=', 'topic.id').where('slug', '=', reference))]))
         .where(visibleTopic());
@@ -27,7 +28,7 @@ export async function requireTopicAccess(database: Database, reference: string, 
     if (admin && (row.visibility !== 'private' || membership?.role !== 'admin')) {
         throw new TopicActionError(403, 'Solo los administradores pueden gestionar el acceso.');
     }
-    return {...row, role: membership?.role ?? null};
+    return {...row, role: membership?.role ?? null, categoryIds: await topicCategoryIds(database, row.id)};
 }
 export async function requireTopicSource(database: Database, reference: string) {
     const topic = await requireTopicAccess(database, reference);

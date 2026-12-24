@@ -304,6 +304,7 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
             }
             return false;
         }
+        toast({title: "Se guardó la edición", experience: result.value.experience});
         const blocksKey = ["topic", topicId, "blocks"];
         // Prevent an older in-flight snapshot from replacing the saved convergence.
         await queryClient.cancelQueries({queryKey: blocksKey, exact: true});
@@ -315,7 +316,6 @@ export const TopicBlockEditor = forwardRef<TopicBlockEditorHandle, {topicId: str
         setConflict(false);
         setEdit({...stateFromSaved(blocks), showDeleted: false, message: ""});
         setSaving(false);
-        toast({title: "Se guardó la edición"});
         void queryClient.invalidateQueries({queryKey: ["topic", topicId], refetchType: "all"});
         return true;
     };

@@ -3,7 +3,7 @@ import {backendUrl} from '@/lib/fetch';
 
 export class DataViewRequestError extends Error {
     readonly systemError: boolean;
-    constructor(message: string, status: number) {
+    constructor(message: string, readonly status: number) {
         super(message);
         this.systemError = status === 0 || status >= 500 || status === 429;
     }

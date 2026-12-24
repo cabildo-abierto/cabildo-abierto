@@ -22,8 +22,8 @@ export function topicMemberRoutes(ctx: AppContext): express.Router {
             const members = await ctx.kysely.selectFrom('topic_member').innerJoin('user', 'user.id', 'topic_member.user_id')
                 .select(['user.id', 'user.username', 'topic_member.role']).where('topic_id', '=', req.params.id).orderBy('user.username').execute();
             const invitations = await ctx.kysely.selectFrom('topic_invitation').innerJoin('user', 'user.id', 'topic_invitation.recipient_id')
-                .select(['topic_invitation.id', 'user.id as userId', 'user.username', 'role', 'status', 'created_at'])
-                .where('topic_id', '=', req.params.id).where('status', '=', 'pending').orderBy('created_at', 'desc').execute();
+                .select(['topic_invitation.id', 'user.id as userId', 'user.username', 'role', 'status', 'topic_invitation.created_at'])
+                .where('topic_id', '=', req.params.id).where('status', '=', 'pending').orderBy('topic_invitation.created_at', 'desc').execute();
             return res.json({success: true, value: {members: members.map(m => ({user: {id: m.id, username: m.username}, role: m.role})),
                 invitations: invitations.map(i => ({id: i.id, recipient: {id: i.userId, username: i.username}, role: i.role, status: i.status, createdAt: i.created_at.toISOString()}))}});
         } catch (error) { return fail(res, error); }

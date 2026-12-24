@@ -9,6 +9,7 @@ import {BackToTopicButton} from "@/components/back-to-topic-button";
 import {TopicView} from "@/components/topic-view";
 import {TopicBlockEditor, type TopicBlockEditorHandle} from "@/components/topic-block-editor";
 import {useAuth} from "@/components/auth-provider";
+import {TopicLoadError} from "@/components/topic-load-error";
 import {useTopicBlocks} from "@/hooks/use-topic-blocks";
 import {TopicLoading} from "@/components/topic-loading";
 import {useIsMobile} from "@/hooks/use-is-mobile";
@@ -26,7 +27,6 @@ export default function EditTopicPage() {
     }, [authLoading, router, user]);
 
     const blocksQuery = useTopicBlocks(id, !authLoading && Boolean(user));
-    const error = blocksQuery.error instanceof Error ? blocksQuery.error.message : null;
 
     if (authLoading || !user || isMobile === null) return <TopicLoading/>;
     if (isMobile) return <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-2xl flex-col items-start justify-center gap-4 p-6">
@@ -34,7 +34,7 @@ export default function EditTopicPage() {
         <p className="text-sm text-muted-foreground">Podés seguir consultando el tema desde este dispositivo.</p>
         <BackToTopicButton href={`/tema/${encodeURIComponent(topic.slug)}`} replace/>
     </div>;
-    if (error) return <div className="mx-auto max-w-2xl p-6 text-sm text-destructive">{error}</div>;
+    if (blocksQuery.error) return <TopicLoadError error={blocksQuery.error} onRetry={blocksQuery.refetch}/>;
     if (blocksQuery.isPending) return <TopicLoading/>;
 
     return <>

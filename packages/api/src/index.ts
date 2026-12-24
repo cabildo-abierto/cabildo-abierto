@@ -9,3 +9,6 @@ export * from "./tables";
 
 export * from "./contract";
 export type {OperationContract, HttpMethod, ErrorStatus, APIError, APISuccess, APIResult, ResourceListQuery} from "./common";
+
+export * from './categories';
+export * from './users';

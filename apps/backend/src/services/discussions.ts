@@ -1,9 +1,11 @@
+import {awardActivity} from './gamification/awards.js';
+import {selectedUserBadges} from './user-profiles.js';
 import {requireTopicAccess} from './topic-access.js';
 import {lockSearchTopic} from "./search/schema.js";
 import {synchronizeTopicSearch} from "./search/index.js";
 import {randomUUID} from "node:crypto";
 import {sql, type Transaction, type Kysely} from "kysely";
-import type {BlockComment, CreateDiscussionCommentInput} from "@cabildo-abierto/api";
+import type {BlockComment, CreateDiscussionCommentInput, ExperienceGain} from "@cabildo-abierto/api";
 import type {DB} from "#/db/types.js";
 import {deleteReactionTree} from "#/services/record-reactions.js";
 import {TopicActionError, lockTopicTitleEdits, convergeTopicName, initialTitleEdit} from "#/services/topic-title-edits.js";
@@ -14,8 +16,8 @@ type Database = Kysely<DB> | Transaction<DB>;
 
 export async function mutateDiscussion<T>(database: Kysely<DB>, target: DiscussionTarget, action: (trx: Transaction<DB>, authorId: string) => Promise<T>): Promise<T> {
     return database.transaction().execute(async trx => {
-        await requireTopicAccess(trx, target.topicId);
         await lockSearchTopic(trx, target.topicId);
+        await requireTopicAccess(trx, target.topicId);
         if (target.kind === "title") await lockTopicTitleEdits(trx, target.topicId);
         await sql`select pg_advisory_xact_lock(hashtext(${`${target.rootId}:reaction`}))`.execute(trx);
         const record = await trx.selectFrom("record").select(["author_id", "deleted"]).where("id", "=", target.rootId).executeTakeFirst();
@@ -45,6 +47,7 @@ export async function discussionComments(database: Database, topicId: string, sc
         ? query.where("comment.block_number", "=", scope.blockNumber).where("root_record.deleted", "=", false)
         : query.where("comment.root_id", "=", scope.rootId).where("comment.document_block_id", "is", null);
     const rows = await query.orderBy("record.created_at", "desc").orderBy("record.id", "desc").execute();
+    const badges = await selectedUserBadges(database, rows.map(row => row.authorId));
     const byId = new Map(rows.map(row => [row.id, row]));
     const depthOf = (id: string, seen = new Set<string>()): number | null => {
         const row = byId.get(id);
@@ -60,7 +63,7 @@ export async function discussionComments(database: Database, topicId: string, sc
             replyToId: row.reply_to_id === row.root_id ? row.displayRootId : row.reply_to_id,
             directReplyCount: row.directReplyCount, rejection: depth !== null,
             suggestedVote: depth === null ? null : depth % 2 === 0 ? "reject" : "accept", replicaDepth: depth,
-            deleted: row.deleted, content: row.content, createdAt: row.created_at.toISOString(), author: {id: row.authorId, username: row.username}};
+            deleted: row.deleted, content: row.content, createdAt: row.created_at.toISOString(), author: {id: row.authorId, username: row.username, badge: badges.get(row.authorId) ?? null}};
     });
 }
 
@@ -85,6 +88,8 @@ export async function acceptDiscussion(trx: Transaction<DB>, target: DiscussionT
     const id = randomUUID();
     await trx.insertInto("record").values({id, type_id: "reaction", author_id: userId}).execute();
     await trx.insertInto("reaction").values({id, type: "accept", subject_id: target.rootId, reason_id: null}).execute();
+    await awardActivity(trx, {sourceRecordId: id, topicId: target.topicId, actorId: userId, kind: 'validation',
+        subjectId: target.rootId, beneficiaryId: authorId, data: {type: 'accept', target}});
     await createNotification(trx, {recipientId: authorId, actorId: userId, kind: "positive_vote", sourceId: id,
         topicId: target.topicId, targetId: target.id, blockNumber: target.blockNumber});
 }
@@ -111,7 +116,7 @@ export async function deleteDiscussionComment(trx: Transaction<DB>, target: Disc
     await trx.updateTable("record").set({deleted: true}).where("id", "=", commentId).execute();
 }
 
-export async function publishDiscussionComment(trx: Transaction<DB>, target: DiscussionTarget, user: {id: string; username: string}, authorId: string, input: CreateDiscussionCommentInput): Promise<BlockComment> {
+export async function publishDiscussionComment(trx: Transaction<DB>, target: DiscussionTarget, user: {id: string; username: string}, authorId: string, input: CreateDiscussionCommentInput): Promise<{comment: BlockComment; experience: ExperienceGain[]}> {
     if (target.kind === "document" && (input.reject || input.replica)) throw new TopicActionError(400, "Los bloques internos solo admiten comentarios.");
     const content = typeof input.content === "string" ? input.content.trim() : "";
     if (!content || content.length > 20_000 || (input.reject !== undefined && typeof input.reject !== "boolean")
@@ -165,9 +170,11 @@ export async function publishDiscussionComment(trx: Transaction<DB>, target: Dis
         kind: input.replica ? "replica" : input.reject ? "rejection" : input.replyToId ? "reply" : "comment",
         sourceId: id, topicId: target.topicId, targetId: target.documentVersionId ?? target.id,
         blockNumber: target.blockNumber, documentBlockId: target.documentBlockId});
+    const experience = await awardActivity(trx, {sourceRecordId: id, topicId: target.topicId, actorId: user.id, kind: 'comment', replica: !!input.replica,
+        data: {content, replyToId, reject: !!input.reject, replica: !!input.replica, target}});
     const record = await trx.selectFrom("record").select("created_at").where("id", "=", id).executeTakeFirstOrThrow();
     const depth = input.reject ? 0 : replicaDepth;
-    return {id, commentNumber: `c-${number}`, blockVersionId: target.id, rootId: target.id, replyToId: input.replyToId ?? target.id,
+    return {experience, comment: {id, commentNumber: `c-${number}`, blockVersionId: target.id, rootId: target.id, replyToId: input.replyToId ?? target.id,
         directReplyCount: 0, rejection: depth !== null, suggestedVote: depth === null ? null : depth % 2 === 0 ? "reject" : "accept",
-        replicaDepth: depth, deleted: false, content, createdAt: record.created_at.toISOString(), author: user};
+        replicaDepth: depth, deleted: false, content, createdAt: record.created_at.toISOString(), author: user}};
 }

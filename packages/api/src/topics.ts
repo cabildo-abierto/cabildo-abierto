@@ -1,3 +1,4 @@
+import {experienceFields} from './categories';
 import {z} from 'zod';
 import {actionErrors, idParams, emptySuccess, jsonBody, optionalSessionSecurity, sessionSecurity, errorResponse, successResponse, type ApiContract} from './common';
 import {publicUserSchema} from './auth';
@@ -8,6 +9,7 @@ export const topicSummarySchema = z.object({
     title: z.string().describe('Título del tema.'),
     visibility: z.enum(['public', 'private']).optional(),
     role: z.enum(['member', 'admin']).nullable().optional(),
+    categoryIds: z.array(z.string()).optional(),
 }).meta({id: 'TopicSummary'});
 
 export const blockTypeIdSchema = z.enum(['parrafo', 'h1', 'h2', 'imagen', 'documento', 'dataset', 'visualizacion', 'tabla']);
@@ -77,13 +79,16 @@ export const topicSearchQuerySchema = topicListQuerySchema.extend({
 const invalidParameters = errorResponse('Los parámetros de la solicitud no son válidos.');
 
 export const titleEditSchema = z.object({
-    id: z.string(), topic: topicSummarySchema, title: z.string(), slug: z.string(), message: z.string().nullable(), initial: z.boolean(),
+    id: z.string(), topic: topicSummarySchema, title: z.string(), categoryIds: z.array(z.string()), slug: z.string(), message: z.string().nullable(), initial: z.boolean(),
     createdAt: z.string(), author: publicUserSchema, status: z.enum(['current', 'accepted', 'rejected', 'deleted']),
     acceptCount: z.number(), rejectCount: z.number(), replicatedRejectCount: z.number(), commentCount: z.number(),
     userReaction: z.enum(['accept', 'reject']).nullable(),
 }).meta({id: 'TopicTitleEdit'});
-export const createTitleEditSchema = z.object({title: z.string(), message: z.string()});
-export const titleEditOutputSchema = z.object({edit: titleEditSchema});
+export const topicMetadataSchema = z.object({title: z.string(), categoryIds: z.array(z.string()).max(50)});
+export const createTitleEditSchema = z.object({title: z.string(), message: z.string().optional(), metadata: z.never().optional()});
+export const createMetadataEditSchema = z.object({metadata: topicMetadataSchema, message: z.string().optional(), title: z.never().optional(), changes: z.never().optional(), blocks: z.never().optional(), baseBlocks: z.never().optional()});
+export type CreateTopicMetadataEditInput = z.output<typeof createMetadataEditSchema>;
+export const titleEditOutputSchema = z.object({edit: titleEditSchema, ...experienceFields});
 export const titleEditsOutputSchema = z.object({edits: z.array(titleEditSchema), nextCursor: z.string().nullable()});
 
 export const topicBlockVersionSchema = topicBlockSchema.extend({
@@ -96,14 +101,15 @@ export const topicBlockChangeSchema = z.discriminatedUnion('action', [
     z.object({action: z.literal('update'), blockNumber: z.string(), baseVersionId: z.string(), typeId: blockTypeIdSchema, content: z.string(), order: z.string(), deleted: z.boolean().optional()}),
     z.object({action: z.literal('delete'), blockNumber: z.string(), baseVersionId: z.string()}),
 ]);
-export const saveTopicEditSchema = z.object({changes: z.array(topicBlockChangeSchema).min(1), message: z.string().nullable().optional(), title: z.never().optional(), blocks: z.never().optional(), baseBlocks: z.never().optional()});
-export const saveTopicEditOutputSchema = topicBlocksSchema;
+export const saveTopicEditSchema = z.object({changes: z.array(topicBlockChangeSchema).min(1), message: z.string().nullable().optional(), title: z.never().optional(), metadata: z.never().optional(), blocks: z.never().optional(), baseBlocks: z.never().optional()});
+export const saveTopicEditOutputSchema = topicBlocksSchema.extend(experienceFields);
 export const createTopicSchema = z.object({
     title: z.string(),
+    categoryIds: z.array(z.string()).max(50).optional(),
     visibility: z.enum(['public', 'private']).default('public'),
     privateKey: z.string().regex(/^[0-9a-f]{12}$/).optional().describe('Sufijo de la URL privada. Si se omite, se genera automáticamente.'),
 });
-const editBodySchema = z.union([saveTopicEditSchema, createTitleEditSchema.extend({changes: z.never().optional(), blocks: z.never().optional(), baseBlocks: z.never().optional()})]);
+const editBodySchema = z.union([saveTopicEditSchema, createMetadataEditSchema, createTitleEditSchema.extend({changes: z.never().optional(), blocks: z.never().optional(), baseBlocks: z.never().optional()})]);
 
 export const blockCommentSchema = z.object({
     id: z.string(), commentNumber: z.string(), blockVersionId: z.string(), rootId: z.string(), replyToId: z.string(),
@@ -112,7 +118,7 @@ export const blockCommentSchema = z.object({
 }).meta({id: 'BlockComment'});
 export const discussionCommentSchema = blockCommentSchema.omit({blockVersionId: true}).meta({id: 'DiscussionComment'});
 export const blockCommentsSchema = z.object({comments: z.array(blockCommentSchema)});
-export const blockCommentOutputSchema = z.object({comment: blockCommentSchema});
+export const blockCommentOutputSchema = z.object({comment: blockCommentSchema, ...experienceFields});
 export const discussionCommentsSchema = z.object({comments: z.array(discussionCommentSchema)});
 export const commentInputSchema = z.object({content: z.string(), replyToId: z.string().optional(), reject: z.boolean().optional(), replica: z.boolean().optional()});
 export const blockCommentInputSchema = commentInputSchema.extend({blockVersionId: z.string()});
@@ -246,7 +252,7 @@ export const topicsContract = {
     '/topics/:id/blocks/:blockNumber/versions/:versionId': {delete: {operationId: 'deleteBlockVersion', 'x-display-order': 90, summary: 'Eliminar una versión de bloque', tags: ['Temas'], security: sessionSecurity,
         requestParams: {path: z.object({id: z.string(), blockNumber: z.string(), versionId: z.string()})}, responses: {...actionErrors, '200': emptySuccess}}},
     '/topics/:id/edits': {post: {operationId: 'createTopicEdit', 'x-display-order': 70, summary: 'Publicar una edición', tags: ['Temas'], security: sessionSecurity,
-        description: 'Enviá changes con operaciones create, update o delete. Los bloques omitidos no cambian; update y delete requieren baseVersionId para detectar conflictos. También acepta title y message para proponer un título, sin changes.',
+        description: 'Enviá changes con operaciones create, update o delete. Los bloques omitidos no cambian; update y delete requieren baseVersionId para detectar conflictos. Para cambiar título y categorías enviá metadata: {title, categoryIds} sin changes. El motivo (message) es opcional y admite hasta 500 caracteres. Se conserva title por compatibilidad.',
         requestParams: {path: topicParams}, requestBody: jsonBody(editBodySchema),
         responses: {...actionErrors, '201': successResponse(z.union([saveTopicEditOutputSchema, titleEditOutputSchema]), 'Edición publicada.')}}},
     '/topics/:id/title-edits': {get: {operationId: 'getTitleEdits', 'x-display-order': 10, summary: 'Listar cambios de título', tags: ['Títulos'], security: optionalSessionSecurity,
@@ -280,7 +286,7 @@ export const topicsContract = {
         get: {operationId: 'getTitleComments', 'x-display-order': 60, summary: 'Listar comentarios de un título', tags: ['Discusiones'], security: optionalSessionSecurity,
             requestParams: {path: titleParams}, responses: {...actionErrors, '200': successResponse(discussionCommentsSchema, 'Comentarios del cambio de título.')}},
         post: {operationId: 'createTitleComment', 'x-display-order': 70, summary: 'Comentar un cambio de título', tags: ['Discusiones'], security: sessionSecurity,
-            requestParams: {path: titleParams}, requestBody: jsonBody(commentInputSchema), responses: {...actionErrors, '201': successResponse(z.object({comment: discussionCommentSchema}), 'Comentario publicado.')}},
+            requestParams: {path: titleParams}, requestBody: jsonBody(commentInputSchema), responses: {...actionErrors, '201': successResponse(z.object({comment: discussionCommentSchema, ...experienceFields}), 'Comentario publicado.')}},
     },
     '/topics/:id/title-edits/:editId/comments/:commentId': {delete: {
         operationId: 'deleteTitleComment', 'x-display-order': 100, summary: 'Eliminar un comentario de título', tags: ['Discusiones'], security: sessionSecurity,
@@ -299,6 +305,27 @@ export const topicsContract = {
         responses: {...actionErrors, '200': {description: 'Stream SSE con connection.opened, connections.changed, topic.changed y access.revoked.', content: {'text/event-stream': {schema: z.string().describe('Mensajes SSE; cada data contiene un JSON que cumple el esquema TopicRealtimeEvent.')}}}}}},
     '/topics/:id/connections/:connectionId/disconnect': {post: {operationId: 'disconnectTopicBeacon', 'x-display-order': 20, summary: 'Cerrar una conexión mediante beacon', tags: ['Tiempo real'], security: optionalSessionSecurity,
         requestParams: {path: disconnectParams}, responses: {...actionErrors, '200': emptySuccess}}},
+} satisfies ApiContract;
+
+export const topicMetadataContract = {
+    '/topics/:id/metadata-edits': {
+        get: {...topicsContract['/topics/:id/title-edits'].get, operationId: 'getMetadataEdits', summary: 'Listar cambios de metadatos', tags: ['Metadatos']},
+    },
+    '/topics/:id/metadata-edits/:editId': {
+        get: {...topicsContract['/topics/:id/title-edits/:editId'].get, operationId: 'getMetadataEdit', summary: 'Consultar un cambio de metadatos', tags: ['Metadatos']},
+        delete: {...topicsContract['/topics/:id/title-edits/:editId'].delete, operationId: 'deleteMetadataEdits', summary: 'Eliminar un cambio de metadatos', tags: ['Metadatos']},
+    },
+    '/topics/:id/metadata-edits/:editId/comments': {
+        get: {...topicsContract['/topics/:id/title-edits/:editId/comments'].get, operationId: 'getMetadataEditsComments', summary: 'Consultar comentarios de metadatos', tags: ['Metadatos']},
+        post: {...topicsContract['/topics/:id/title-edits/:editId/comments'].post, operationId: 'postMetadataEditsComments', summary: 'Comentar metadatos', tags: ['Metadatos']},
+    },
+    '/topics/:id/metadata-edits/:editId/comments/:commentId': {
+        delete: {...topicsContract['/topics/:id/title-edits/:editId/comments/:commentId'].delete, operationId: 'deleteMetadataEditsComments', summary: 'Eliminar un comentario de metadatos', tags: ['Metadatos']},
+    },
+    '/topics/:id/metadata-edits/:editId/reactions': {
+        post: {...topicsContract['/topics/:id/title-edits/:editId/reactions'].post, operationId: 'postMetadataEditsReactions', summary: 'Validar un cambio de metadatos', tags: ['Metadatos']},
+        delete: {...topicsContract['/topics/:id/title-edits/:editId/reactions'].delete, operationId: 'deleteMetadataEditsReactions', summary: 'Retirar una reacción de metadatos', tags: ['Metadatos']},
+    },
 } satisfies ApiContract;
 
 export type TopicTitleEdit = z.output<typeof titleEditSchema>;

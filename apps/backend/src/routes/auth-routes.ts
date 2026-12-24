@@ -1,9 +1,10 @@
+import {publicUsersWithBadges} from '#/services/user-profiles.js';
 import {createApiToken, listApiTokens, revokeApiToken} from '#/auth/api-tokens.js';
 import type {ErrorResponder} from '../openapi/handler.js';
 import {createApiRouter} from '../openapi/router.js';
 import {randomUUID} from "node:crypto";
 import express, {type Router} from "express";
-import type {AuthOutput, PublicUser, SessionOutput} from "@cabildo-abierto/api";
+import type {AuthOutput, SessionOutput} from "@cabildo-abierto/api";
 import type {AppContext} from "#/setup.js";
 import {hashPassword, verifyPassword} from "#/auth/password.js";
 import {
@@ -28,10 +29,6 @@ function getDatabaseError(error: unknown): DatabaseError {
         code: typeof value.code === "string" ? value.code : undefined,
         constraint: typeof value.constraint === "string" ? value.constraint : undefined,
     };
-}
-
-function publicUser(user: {id: string; username: string}): PublicUser {
-    return {id: user.id, username: user.username};
 }
 
 export const authRoutes = (ctx: AppContext): Router => {
@@ -101,7 +98,7 @@ export const authRoutes = (ctx: AppContext): Router => {
                 return {user: created, token: await createSession(trx, created.id)};
             });
             setSessionCookie(res, token);
-            const value: AuthOutput = {user: publicUser(user)};
+            const value: AuthOutput = {user: (await publicUsersWithBadges(ctx.kysely, [user]))[0]};
             return res.status(201).json({success: true, value});
         } catch (error) {
             const {code, constraint} = getDatabaseError(error);
@@ -140,7 +137,7 @@ export const authRoutes = (ctx: AppContext): Router => {
 
         const token = await createSession(ctx.kysely, user.id);
         setSessionCookie(res, token);
-        const value: AuthOutput = {user: publicUser(user)};
+        const value: AuthOutput = {user: (await publicUsersWithBadges(ctx.kysely, [user]))[0]};
         return res.json({success: true, value});
     });
 

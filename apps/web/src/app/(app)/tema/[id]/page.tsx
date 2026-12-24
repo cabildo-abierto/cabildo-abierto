@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {TopicView} from "@/components/topic-view";
 import {useAuth} from "@/components/auth-provider";
+import {TopicLoadError} from "@/components/topic-load-error";
 import {useTopicBlocks} from "@/hooks/use-topic-blocks";
 import {TopicLoading} from "@/components/topic-loading";
 import {useIsMobile} from "@/hooks/use-is-mobile";
@@ -32,9 +33,8 @@ export default function TopicPage() {
     const blocksQuery = useTopicBlocks(id);
     const blocks = blocksQuery.data?.blocks ?? [];
     const deletedBlocks = blocksQuery.data?.deletedBlocks ?? [];
-    const error = blocksQuery.error instanceof Error ? blocksQuery.error.message : null;
 
-    if (error) return <div className="mx-auto max-w-2xl p-6 text-sm text-destructive">{error}</div>;
+    if (blocksQuery.error) return <TopicLoadError error={blocksQuery.error} onRetry={blocksQuery.refetch}/>;
     if (blocksQuery.isPending) return <TopicLoading/>;
 
     const editButton = isMobile === false && (user ? <Button nativeButton={false} render={<Link href={`/tema/${encodeURIComponent(topic.slug)}/editar`}/>} variant="outline" size="sm">

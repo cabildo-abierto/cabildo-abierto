@@ -2,7 +2,7 @@
 
 import {useRef, useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
-import type {CreateDiscussionCommentInput, TopicTitleEdit, TopicTitleEditOutput} from "@cabildo-abierto/api";
+import type {ExperienceGain, CreateDiscussionCommentInput, TopicTitleEdit, TopicTitleEditOutput} from "@cabildo-abierto/api";
 import {del, get, post} from "@/utils/react/fetch";
 import {useToast} from "@/components/ui/toast";
 
@@ -13,8 +13,8 @@ export function useTopicTitleEditActions(edit: TopicTitleEdit) {
     const [pending, setPending] = useState(false);
     const [pendingVote, setPendingVote] = useState<"accept" | "reject" | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const base = `/topics/${encodeURIComponent(edit.topic.id)}/title-edits/${encodeURIComponent(edit.id)}`;
-    const run = async (action: () => Promise<{success: boolean; error?: string}>) => {
+    const base = `/topics/${encodeURIComponent(edit.topic.id)}/metadata-edits/${encodeURIComponent(edit.id)}`;
+    const run = async (action: () => Promise<{success: boolean; error?: string; value?: {experience?: ExperienceGain[]}}>, title?: string) => {
         if (running.current) return false;
         running.current = true;
         setPending(true);
@@ -22,11 +22,12 @@ export function useTopicTitleEditActions(edit: TopicTitleEdit) {
         try {
             const result = await action();
             if (!result.success) { setError(result.error ?? "No pudimos completar la acción."); return false; }
+            if (title) toast({title, experience: result.value?.experience});
             const updated = await get<TopicTitleEditOutput>(base);
             if ("error" in updated) {
                 setError("La acción se guardó, pero no pudimos actualizar la edición.");
             } else {
-                queryClient.setQueryData(["topic", edit.topic.id], updated.value.edit.topic);
+                queryClient.setQueryData<TopicTitleEdit["topic"]>(["topic", edit.topic.id], previous => ({...previous, ...updated.value.edit.topic}));
             }
             await Promise.all([
                 queryClient.invalidateQueries({queryKey: ["topic-title-edit", edit.topic.id, edit.id]}),
@@ -43,8 +44,7 @@ export function useTopicTitleEditActions(edit: TopicTitleEdit) {
         if (running.current) return false;
         setPendingVote(type);
         try {
-            const saved = await run(action);
-            if (saved) toast({title: cancel ? "Se canceló el voto" : "Se registró el voto"});
+            const saved = await run(action, cancel ? "Se canceló el voto" : "Se registró el voto");
             return saved;
         } finally {
             setPendingVote(null);
@@ -56,8 +56,7 @@ export function useTopicTitleEditActions(edit: TopicTitleEdit) {
         cancelReaction: (deleteReason: boolean) => vote(edit.userReaction === "accept" ? "accept" : "reject", true, () => del(`${base}/reactions`, {deleteReason})),
         deleteEdit: () => run(() => del(base)),
         publish: async (input: CreateDiscussionCommentInput) => {
-            const saved = await run(() => post(`${base}/comments`, input));
-            if (saved) toast({title: input.reject || input.replica ? "Se registró el voto" : "Se publicó el comentario"});
+            const saved = await run(() => post<CreateDiscussionCommentInput, {experience?: ExperienceGain[]}>(`${base}/comments`, input), input.reject || input.replica ? "Se registró el voto" : "Se publicó el comentario");
             return saved;
         },
         deleteComment: (id: string) => run(() => del(`${base}/comments/${encodeURIComponent(id)}`)),

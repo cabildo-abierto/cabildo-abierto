@@ -11,7 +11,6 @@ export function TopicView({topic, connectionMode, action, children}: {topic: Top
         <div className={cn('flex items-start justify-between gap-4')}>
             <div className={cn('min-w-0')}>
                 <TopicTitle topic={topic} editing={connectionMode === "editing"}/>
-                <p className={cn('mt-1 break-words text-xs text-muted-foreground')}>{topic.slug}</p>
             </div>
             <div className={cn('flex shrink-0 flex-wrap items-center gap-2')}>
                 {topic.visibility === 'private' && <span className={cn('flex items-center gap-1 text-xs text-muted-foreground')}><LockSimpleIcon/>Privado</span>}

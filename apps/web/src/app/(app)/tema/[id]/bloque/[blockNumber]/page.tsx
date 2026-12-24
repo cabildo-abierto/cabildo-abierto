@@ -9,9 +9,11 @@ import {useParams, useSearchParams} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
 import {useRef} from "react";
 import type {TopicBlockOutput} from "@cabildo-abierto/api";
+import {TopicLoadError} from "@/components/topic-load-error";
 import {useTopicBlocks} from "@/hooks/use-topic-blocks";
-import {get} from "@/utils/react/fetch";
-import {Spinner} from "@/components/ui/spinner";
+import {dataViewRequest, DataViewRequestError} from "@/utils/react/data-view-request";
+import {topicQueryOptions} from "@/utils/react/topic-query";
+import {TopicLoading} from "@/components/topic-loading";
 import {TopicConnectionCount} from "@/components/topic-connection-count";
 import {TopicBlockPageContent} from "@/components/topic-block-page-content";
 
@@ -22,21 +24,21 @@ export default function TopicBlockPage() {
     const searchParams = useSearchParams();
     const blocksQuery = useTopicBlocks(id);
     const blockQuery = useQuery({
+        ...topicQueryOptions,
         queryKey: ['topic', id, 'blocks', 'block', blockNumber],
-        queryFn: async () => {
-            const result = await get<TopicBlockOutput>(`/topics/${encodeURIComponent(id)}/blocks/${encodeURIComponent(blockNumber)}`);
-            if ('error' in result) throw new Error(result.error);
-            return result.value.block;
+        queryFn: async ({signal}) => {
+            const {block} = await dataViewRequest<TopicBlockOutput>(`/topics/${encodeURIComponent(id)}/blocks/${encodeURIComponent(blockNumber)}`, {signal});
+            if (!block) throw new DataViewRequestError("No encontramos el bloque.", 404);
+            return block;
         },
     });
     const block = blockQuery.data;
     const initialBlock = useRef(block);
     if (!initialBlock.current && block) initialBlock.current = block;
-    const error = blockQuery.error instanceof Error ? blockQuery.error.message : blocksQuery.error instanceof Error ? blocksQuery.error.message : null;
 
-    if (error) return <div className="mx-auto max-w-2xl p-6 text-sm text-destructive">{error}</div>;
-    if (blocksQuery.isPending || blockQuery.isPending) return <div className="flex h-screen flex-col items-center justify-center gap-4 p-6 text-sm text-muted-foreground"><Spinner className="size-7"/>Cargando bloque…</div>;
-    if (!initialBlock.current) return <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-2xl flex-col items-start justify-center gap-4 p-6"><p className="text-sm text-destructive">No encontramos ese bloque.</p><BackToTopicButton href={`/tema/${encodeURIComponent(topic.slug)}`}/></div>;
+    if (blocksQuery.error) return <TopicLoadError error={blocksQuery.error} onRetry={blocksQuery.refetch}/>;
+    if (blockQuery.error) return <TopicLoadError error={blockQuery.error} onRetry={blockQuery.refetch} topicSlug={topic.slug}/>;
+    if (blocksQuery.isPending || blockQuery.isPending || !initialBlock.current) return <TopicLoading/>;
 
     return <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[682px] flex-col gap-4 p-6">
         <header className={cn("flex flex-col items-start gap-4")}>

@@ -1,3 +1,4 @@
+import {selectedUserBadges} from '#/services/user-profiles.js';
 import {visibleTopic} from '#/services/topic-access.js';
 import {createApiRouter} from '../openapi/router.js';
 import express from "express";
@@ -63,13 +64,14 @@ export function notificationRoutes(ctx: AppContext): express.Router {
             ]);
             const page = rows.slice(0, 30);
             const last = page.at(-1);
+            const badges = await selectedUserBadges(ctx.kysely, page.map(row => row.actorId));
             const value: NotificationsOutput = {
                 notifications: page.map(row => ({
                     invitation: row.invitationId && row.invitationRole && row.invitationStatus ? {id: row.invitationId, role: row.invitationRole, status: row.invitationStatus} : null,
                     id: row.id, kind: row.kind, sourceId: row.source_id, targetId: row.target_id,
                     blockNumber: row.block_number, documentBlockId: row.document_block_id, targetDeleted: row.targetDeleted,
                     replicaToReplica: row.replicaToReplica,
-                    actor: {id: row.actorId, username: row.username},
+                    actor: {id: row.actorId, username: row.username, badge: badges.get(row.actorId) ?? null},
                     topic: {id: row.topicId, title: row.title, slug: row.slug},
                     createdAt: row.created_at.toISOString(), readAt: row.read_at?.toISOString() ?? null,
                 })),

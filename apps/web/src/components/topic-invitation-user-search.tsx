@@ -3,6 +3,7 @@ import {useEffect, useRef} from 'react';
 import {Autocomplete} from '@base-ui/react/autocomplete';
 import {useQuery} from '@tanstack/react-query';
 import type {TopicInvitationCandidates} from '@cabildo-abierto/api';
+import {ScrollArea} from '@/components/ui/scroll-area';
 import {Input} from '@/components/ui/input';
 import {useToast} from '@/components/ui/toast';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
@@ -44,12 +45,12 @@ export function TopicInvitationUserSearch({topicId, value, onChange, disabled}: 
                         <Autocomplete.Empty>
                             {!loading && !candidates.error && <p className={cn('px-2 py-2 text-xs text-muted-foreground')}>No encontramos usuarios para invitar.</p>}
                         </Autocomplete.Empty>
-                        <Autocomplete.List className={cn('max-h-56 overflow-y-auto')}>
+                        <ScrollArea className={cn('max-h-56')}><Autocomplete.List>
                             {(username: string) => <Autocomplete.Item key={username} value={username}
                                 className={cn('cursor-default rounded-md px-2 py-1.5 text-xs outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground')}>
                                 {username}
                             </Autocomplete.Item>}
-                        </Autocomplete.List>
+                        </Autocomplete.List></ScrollArea>
                     </Autocomplete.Popup>
                 </Autocomplete.Positioner>
             </Autocomplete.Portal>}
